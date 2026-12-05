@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Card from '../ui/Card.jsx';
-import { ErrorState, LoadingState } from '../ui/States.jsx';
+import { EmptyState, ErrorState, LoadingState } from '../ui/States.jsx';
 import { toast } from '../ui/Confirm.js';
 import { errorText, getBotFeatures, setBotFeature } from '../../services/api.js';
 
@@ -65,6 +65,17 @@ export default function BotFeaturesCard() {
         <LoadingState message="Memuat fitur…" />
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
+      ) : features.length === 0 ? (
+        <EmptyState
+          icon="bi-toggles"
+          title="Belum ada fitur"
+          message="Server belum mengirim daftar fitur. Muat ulang halaman atau hubungi admin."
+          action={
+            <button type="button" className="btn btn-outline-primary btn-sm" onClick={load}>
+              Muat ulang
+            </button>
+          }
+        />
       ) : (
         <div>
           {features.map((feature) => {

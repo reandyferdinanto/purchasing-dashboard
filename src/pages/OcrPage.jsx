@@ -255,7 +255,7 @@ export default function OcrPage() {
                       style={{ fontSize: '1.75rem' }}
                       aria-hidden="true"
                     />
-                    <p className="mb-1 fw-bold mt-2" aria-live="polite">
+                    <p className="mb-1 fw-bold mt-2">
                       Membaca dokumen… ({clock(elapsedSec)})
                     </p>
                     <p className="mb-1 po-text-muted" style={{ fontSize: '0.75rem' }}>
