@@ -113,6 +113,12 @@ MOCK_API=1 npm run dev
 Semua `/api/*` dilayani `mock/fixtures.js` (12 PO, 25 baris). Cocok untuk kerja
 UI, review desain, dan demo luring.
 
+Mock juga menangani `/api/auth/*` (akun `admin`/`admin`), `/api/convert/*`, dan
+`/api/openwa/*` — termasuk 3 nomor WhatsApp tiruan, QR, saklar fitur, serta
+validasi 400/404/409 yang sama dengan backend asli. Jadi kartu **Pengaturan →
+Bot WhatsApp** dan **Fitur Bot** bisa diuji penuh tanpa OpenWA, VPS, maupun
+token Google. Perubahan saklar & nomor hanya bertahan selama server dev hidup.
+
 **2. Mode backend asli**
 
 ```bash
@@ -323,13 +329,16 @@ src/
   App.jsx                   shell + routing + gerbang login
   pages/                    LoginPage, DashboardPage, PoSheetPage, OcrPage,
                             SettingsPage (akun & keamanan)
-  contexts/                 ThemeContext, AuthContext (sesi & token), DataContext
+  contexts/                 ThemeContext, AuthContext (sesi & token), DataContext,
+                            ConversionContext (pekerjaan konversi tetap jalan antar halaman)
   components/
     layout/                 NavHeader, AppSidebar, AppHeader (+ menu akun), AppFooter
     ui/                     Card, StatCard, Badge, Segmented, Modal, Confirm, States,
                             KursTicker, Clock (HeaderClock / DashboardClock)
     po/                     PoSummary, SheetTable, RowInspector, Create/Edit/Cancel PO,
                             PoEntryChooser (manual vs scan), PoScanModal (scan PO/GRPO)
+    ocr/                    ConversionReport (ringkasan + galat per halaman)
+    settings/               BotWhatsappCard (nomor OpenWA), BotFeaturesCard (saklar fitur)
     dashboard/              KursCard, NewsFeed, HolidayCalendar, DataSourceCard
   services/
     api.js                  satu-satunya lapisan HTTP PO (axios, baseURL /api)
@@ -337,6 +346,7 @@ src/
                             + errorText() untuk pesan galat siap tampil
                             + convertDocuments() / exportConverted()
                             + login/logout/getMe/getUsers/createUser/changePassword
+                            + getOpenwaOverview/createOpenwaSession/… + saklar fitur
     news.js                 rantai /rss/feed → rss2json + cache 10 menit
   styles/tokens.css         SEMUA nilai warna mentah (--po-*)
   styles/app.css            kelas komponen; tidak boleh ada hex

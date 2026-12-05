@@ -275,6 +275,94 @@ export function mockApiPlugin({ enabled = false } = {}) {
 
   const mockSessions = new Map();
 
+  /**
+   * Nomor WhatsApp tiruan & saklar fitur untuk mode MOCK_API.
+   *
+   * `MOCK_ACTIVE_SESSION` sengaja salah satu id di `MOCK_SESSIONS`: kartu
+   * pengaturan menandai baris aktif dengan `session.id === activeSessionId`,
+   * jadi id yang tidak cocok membuat semua tombol "Pakai nomor ini" tampil
+   * walau salah satunya sebenarnya aktif.
+   *
+   * Satu sesi berstatus `qr_ready` supaya dialog QR bisa diuji tanpa
+   * memindai apa pun — `MOCK_QR_DATA_URL` adalah PNG 1x1 transparan yang
+   * bentuknya sama dengan data URL asli dari OpenWA.
+   */
+  const MOCK_QR_DATA_URL =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+  const MOCK_SESSIONS = [
+    {
+      id: '997f4002-105',
+      name: 'po-utama',
+      status: 'ready',
+      phone: '628123456789',
+      pushName: 'Purchasing PO',
+      connectedAt: '2026-11-28T02:14:00.000Z',
+      lastActive: '2026-12-05T08:41:00.000Z',
+      createdAt: '2026-11-20T04:00:00.000Z',
+      lastError: null,
+    },
+    {
+      id: 'a1b2c3d4-206',
+      name: 'gudang-cadangan',
+      status: 'qr_ready',
+      phone: null,
+      pushName: null,
+      connectedAt: null,
+      lastActive: '2026-12-05T07:55:00.000Z',
+      createdAt: '2026-12-01T09:30:00.000Z',
+      lastError: null,
+    },
+    {
+      id: 'e5f6a7b8-307',
+      name: 'finance-lama',
+      status: 'disconnected',
+      phone: '628987654321',
+      pushName: 'Finance',
+      connectedAt: '2026-10-02T01:00:00.000Z',
+      lastActive: '2026-11-11T10:20:00.000Z',
+      createdAt: '2026-09-15T03:10:00.000Z',
+      lastError: 'Perangkat keluar dari WhatsApp.',
+    },
+  ];
+
+  const MOCK_ACTIVE_SESSION = { id: '997f4002-105' };
+
+  // Sama dengan FEATURE_DEFS di src/services/settingsService.js (9 fitur).
+  const MOCK_FEATURES = [
+    { key: 'convert_excel', label: 'Konverter foto ke Excel', description: 'Perintah /excel atau kirim foto dengan caption "convert excel".', enabled: true },
+    { key: 'scan_dokumen', label: 'Scan dokumen PO / Surat Jalan', description: 'Kirim foto/PDF PO atau GRPO untuk input dan update otomatis.', enabled: true },
+    { key: 'laporan_belanja', label: 'Laporan belanja dari nota', description: 'Kumpulkan beberapa foto nota lalu dibuat laporan Excel (/belanja).', enabled: true },
+    { key: 'kas_kecil', label: 'Input kas kecil', description: 'Catat transaksi kas kecil otomatis (/kaskecil).', enabled: false },
+    { key: 'kasbon_budget', label: 'Kasbon, budget, dan LPJ', description: 'Form pengajuan kasbon, LPJ, dan cek status budget.', enabled: true },
+    { key: 'master_search', label: 'Pencarian material & supplier', description: 'Cari material, harga terakhir, dan vendor (/cari, /supplier).', enabled: true },
+    { key: 'po_documents', label: 'Dokumen Purchase Order', description: 'Cek, lihat, dan batalkan PO (/cekpo, /lihatpo, /batalpo).', enabled: true },
+    { key: 'info_kurs', label: 'Informasi kurs USD', description: 'Kurs tengah Bank Indonesia terkini (/kurs, /usd).', enabled: true },
+    { key: 'sync', label: 'Sinkronisasi master data', description: 'Tarik ulang data master dari Google Sheets (/sync).', enabled: false },
+  ];
+
+  /** Status saklar fitur; bertahan selama server dev hidup. */
+  const mockFeatureState = new Map(MOCK_FEATURES.map((f) => [f.key, f.enabled]));
+
+  function mockFeatureList() {
+    return MOCK_FEATURES.map((f) => ({ ...f, enabled: mockFeatureState.get(f.key) }));
+  }
+
+  /** Bentuk sesi persis seperti `summarize()` di openwaAdminService.js. */
+  function publicSession(s) {
+    return {
+      id: s.id,
+      name: s.name,
+      status: s.status,
+      phone: s.phone || null,
+      pushName: s.pushName || null,
+      connectedAt: s.connectedAt || null,
+      lastActive: s.lastActive || null,
+      createdAt: s.createdAt || null,
+      lastError: s.lastError || null,
+    };
+  }
+
   function publicUser(u) {
     const { password, ...rest } = u;
     return rest;
@@ -601,6 +689,163 @@ export function mockApiPlugin({ enabled = false } = {}) {
         res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
         res.end(Buffer.from(`Mock ${ext} — aktifkan MOCK_API=0 untuk berkas asli.`));
         return undefined;
+      }
+
+      // --- Bot WhatsApp (OpenWA) & saklar fitur ---
+      // Bentuk balasan disamakan dengan `openwaRoutes.js` di backend supaya UI
+      // bisa diuji penuh tanpa OpenWA maupun token Google. Tidak ada panggilan
+      // jaringan ke OpenWA dari sini — ini fixture.
+      if (method === 'GET' && path === '/api/openwa/overview') {
+        return delay(
+          res,
+          {
+            success: true,
+            activeSessionId: MOCK_ACTIVE_SESSION.id,
+            webhookUrl: 'https://bot-whatsapp.contoh.id/webhook',
+            sessions: MOCK_SESSIONS.map(publicSession),
+            features: mockFeatureList(),
+            warning: null,
+          },
+          220
+        );
+      }
+
+      if (method === 'GET' && path === '/api/openwa/sessions') {
+        return delay(
+          res,
+          {
+            success: true,
+            sessions: MOCK_SESSIONS.map(publicSession),
+            activeSessionId: MOCK_ACTIVE_SESSION.id,
+          },
+          160
+        );
+      }
+
+      // POST /api/openwa/sessions — body { name }, validasi sama dengan backend.
+      if (method === 'POST' && path === '/api/openwa/sessions') {
+        const body = await readBody(req);
+        const name = String(body?.name || '').trim();
+        if (!/^[a-zA-Z0-9-]{3,50}$/.test(name)) {
+          return json(
+            res,
+            {
+              success: false,
+              error: 'Nama sesi 3-50 karakter, hanya huruf, angka, dan tanda hubung.',
+            },
+            400
+          );
+        }
+        if (MOCK_SESSIONS.some((s) => s.name === name)) {
+          return json(res, { success: false, error: `Sesi "${name}" sudah ada.` }, 409);
+        }
+        const created = {
+          id: `mock-${Date.now().toString(36)}`,
+          name,
+          status: 'qr_ready',
+          phone: null,
+          pushName: null,
+          connectedAt: null,
+          lastActive: null,
+          createdAt: new Date().toISOString(),
+          lastError: null,
+        };
+        MOCK_SESSIONS.push(created);
+        return delay(res, { success: true, session: publicSession(created) }, 900);
+      }
+
+      const sessionAction = /^\/api\/openwa\/sessions\/([^/]+)(?:\/([a-z-]+))?$/.exec(path);
+
+      if (sessionAction) {
+        const id = decodeURIComponent(sessionAction[1]);
+        const action = sessionAction[2] || null;
+        const session = MOCK_SESSIONS.find((s) => s.id === id);
+
+        if (!session) {
+          return json(res, { success: false, error: 'Sesi tidak ditemukan.' }, 404);
+        }
+
+        if (method === 'GET' && action === 'qr') {
+          if (session.status === 'ready') {
+            return delay(
+              res,
+              { success: true, status: 'ready', qrCode: null },
+              180
+            );
+          }
+          return delay(
+            res,
+            { success: true, status: session.status, qrCode: MOCK_QR_DATA_URL },
+            420
+          );
+        }
+
+        if (method === 'POST' && action === 'activate') {
+          MOCK_ACTIVE_SESSION.id = session.id;
+          return delay(
+            res,
+            { success: true, activeSessionId: session.id, session: publicSession(session) },
+            320
+          );
+        }
+
+        if (method === 'POST' && action === 'start') {
+          session.status = 'qr_ready';
+          return delay(res, { success: true, session: publicSession(session) }, 900);
+        }
+
+        if (method === 'POST' && action === 'stop') {
+          session.status = 'disconnected';
+          return delay(res, { success: true, session: publicSession(session) }, 700);
+        }
+
+        if (method === 'POST' && action === 'logout') {
+          session.status = 'disconnected';
+          session.phone = null;
+          session.pushName = null;
+          return delay(res, { success: true, session: publicSession(session) }, 700);
+        }
+
+        if (method === 'DELETE' && !action) {
+          if (session.id === MOCK_ACTIVE_SESSION.id) {
+            return json(
+              res,
+              {
+                success: false,
+                error: 'Sesi ini sedang aktif. Jadikan nomor lain aktif terlebih dahulu.',
+              },
+              400
+            );
+          }
+          const idx = MOCK_SESSIONS.indexOf(session);
+          MOCK_SESSIONS.splice(idx, 1);
+          return delay(res, { success: true }, 500);
+        }
+      }
+
+      if (method === 'GET' && path === '/api/openwa/features') {
+        return delay(res, { success: true, features: mockFeatureList() }, 180);
+      }
+
+      if (method === 'PUT' && path.startsWith('/api/openwa/features/')) {
+        const key = decodeURIComponent(path.slice('/api/openwa/features/'.length));
+        const body = await readBody(req);
+        if (!MOCK_FEATURES.some((f) => f.key === key)) {
+          return json(res, { success: false, error: `Fitur tidak dikenal: ${key}` }, 404);
+        }
+        if (typeof body?.enabled !== 'boolean') {
+          return json(res, { success: false, error: 'Field "enabled" harus boolean.' }, 400);
+        }
+        mockFeatureState.set(key, body.enabled);
+        return delay(
+          res,
+          {
+            success: true,
+            features: Object.fromEntries(mockFeatureState),
+            featureList: mockFeatureList(),
+          },
+          260
+        );
       }
 
       // Endpoint lain: jangan di-proxy, beri 404 supaya jelas saat dev.
