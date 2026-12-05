@@ -85,6 +85,7 @@ function sourceLabel(source) {
 
 export default function OcrPage() {
   const inputRef = useRef(null);
+  const cameraRef = useRef(null);
   const [formatId, setFormatId] = useState('image-excel');
   const [dragging, setDragging] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -245,6 +246,23 @@ export default function OcrPage() {
                 accept={accept}
                 onChange={(e) => handleFiles(e.target.files)}
               />
+              {/* Kamera langsung (mobile). `capture` membuka kamera belakang
+                  alih-alih pemilih berkas. Tombolnya hanya tampil < 768px. */}
+              <input
+                ref={cameraRef}
+                type="file"
+                className="visually-hidden"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => {
+                  // Salin ke array SEBELUM value dikosongkan: mengosongkan
+                  // input membatalkan FileList yang sama, sehingga daftar jadi
+                  // kosong dan konversi tidak pernah mulai.
+                  const picked = Array.from(e.target.files || []);
+                  e.target.value = '';
+                  handleFiles(picked);
+                }}
+              />
 
               <div className="mt-3">
                 {processing ? (
@@ -285,6 +303,7 @@ export default function OcrPage() {
                     </div>
                   </div>
                 ) : (
+                  <>
                   <button
                     type="button"
                     className={`po-dropzone ${dragging ? 'is-over' : ''}`.trim()}
@@ -307,6 +326,15 @@ export default function OcrPage() {
                         : 'JPG, PNG, WEBP, atau PDF'} · maksimal {MAX_FILES} berkas · 25 MB per berkas
                     </p>
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary w-100 mt-2 d-inline-flex d-md-none"
+                    onClick={() => cameraRef.current?.click()}
+                  >
+                    <i className="bi bi-camera me-1" aria-hidden="true" />
+                    Ambil Foto dengan Kamera
+                  </button>
+                  </>
                 )}
               </div>
 

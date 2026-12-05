@@ -49,6 +49,7 @@ function validateFiles(files) {
 
 export default function PoScanModal({ open, onClose, onSaved }) {
   const inputRef = useRef(null);
+  const cameraRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [state, setState] = useState(INITIAL);
 
@@ -313,6 +314,19 @@ export default function PoScanModal({ open, onClose, onSaved }) {
         accept="image/*,application/pdf"
         onChange={(e) => handleFiles(e.target.files)}
       />
+      {/* Kamera langsung (mobile): buka kamera belakang, bukan pemilih berkas. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        className="visually-hidden"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => {
+          const picked = Array.from(e.target.files || []);
+          e.target.value = '';
+          handleFiles(picked);
+        }}
+      />
 
       {processing ? (
         <div className="po-scan">
@@ -334,6 +348,7 @@ export default function PoScanModal({ open, onClose, onSaved }) {
           </div>
         </div>
       ) : (
+        <>
         <button
           type="button"
           className={`po-dropzone po-dropzone-sm ${dragging ? 'is-over' : ''}`.trim()}
@@ -351,6 +366,15 @@ export default function PoScanModal({ open, onClose, onSaved }) {
             JPG, PNG, WEBP, atau PDF · maksimal {MAX_FILES} berkas · 25 MB per berkas
           </p>
         </button>
+        <button
+          type="button"
+          className="btn btn-primary w-100 mt-2 d-inline-flex d-md-none"
+          onClick={() => cameraRef.current?.click()}
+        >
+          <i className="bi bi-camera me-1" aria-hidden="true" />
+          Ambil Foto dengan Kamera
+        </button>
+        </>
       )}
 
       {error && (
