@@ -8,6 +8,12 @@ Aplikasi ini **berdiri sendiri** (side-by-side) dan **tidak menyentuh**
 `bot-po-whatsapp/src/`. Backend tetap satu-satunya pemilik data; UI hanya
 membaca dan mengirim perintah ke endpoint yang sudah ada.
 
+**Bekerja di repo ini?** Baca [`AGENTS.md`](AGENTS.md) lebih dulu — di situ
+aturan wajibnya (token warna, larangan Bootstrap CSS kedua & jQuery, state
+wajib, perintah verifikasi). Peta teknis ada di
+[`docs/UI-PATTERNS.md`](docs/UI-PATTERNS.md): letak tiap kelas CSS, API semua
+komponen, dan urutan menambah halaman.
+
 ## Lingkup
 
 Sidebar sengaja berisi **tiga menu saja**:
@@ -289,7 +295,14 @@ kalender yang menampilkan nama lengkapnya.
 ```bash
 npm run build     # hasil di dist/
 npm run preview   # cek hasil build secara lokal di http://localhost:4174
+npm run audit:ui  # audit warna mentah / !important / transition-all
 ```
+
+`audit:ui` menjalankan `scripts/audit-ui.mjs` (Node murni, jalan di Linux VPS
+maupun Windows) dan harus melaporkan **0 error**. `scripts/audit-ui.ps1`
+adalah skrip resmi dengan aturan identik untuk mesin yang punya PowerShell.
+Keduanya mengecualikan `src/styles/tokens.css` (satu-satunya tempat hex boleh
+ditulis); berkas lain tidak punya pengecualian.
 
 `preview` memakai port **4174** dan tetap melayani mock API serta proxy
 `/rss/feed`, jadi hasil build bisa diuji penuh tanpa backend maupun koneksi
@@ -330,7 +343,13 @@ src/
   lib/                      format angka, agregasi, kalender libur, token chart,
                             clock.js (sumber waktu bersama untuk jam),
                             convert.js (TSV/HTML/pratinjau, salin, unduh)
+scripts/
+  audit-ui.mjs              audit token/anti-slop versi Node (lintas platform)
+  audit-ui.ps1              versi resmi PowerShell, aturan identik
 ```
+
+Dua berkas panduan: `AGENTS.md` (aturan wajib untuk manusia maupun agen) dan
+`docs/UI-PATTERNS.md` (peta CSS, API komponen, urutan menambah halaman).
 
 ## Aturan yang dipatuhi
 
