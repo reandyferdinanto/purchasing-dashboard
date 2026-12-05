@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
-import { convertDocuments, exportConverted, errorText } from '../services/api.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { exportConverted, errorText } from '../services/api.js';
+import { useConversion } from '../contexts/ConversionContext.jsx';
 import { toast } from '../components/ui/Confirm.js';
 import { EmptyState } from '../components/ui/States.jsx';
 import { blockStats, copyBlocks, downloadBlob, isNumericCell } from '../lib/convert.js';
@@ -81,16 +82,35 @@ function sourceLabel(source) {
   }
 }
 
-/** Nomor unik untuk dokumen hasil konversi (dipakai sebagai key React). */
-let docSeq = 0;
 
 export default function OcrPage() {
   const inputRef = useRef(null);
   const [formatId, setFormatId] = useState('image-excel');
   const [dragging, setDragging] = useState(false);
-  const [processing, setProcessing] = useState(false);
-  const [error, setError] = useState(null);
-  const [documents, setDocuments] = useState([]);
+  const [now, setNow] = useState(() => Date.now());
+
+  const {
+    documents,
+    processing,
+    error,
+    job,
+    convertFiles,
+    cancel,
+    clearAll,
+    patchLine,
+    patchCell,
+    toggleEditing,
+    removeDoc,
+    setDocBusy,
+  } = useConversion();
+
+  // Detak untuk menampilkan durasi proses dan sisa batas auto-cancel.
+  useEffect(() => {
+    if (!processing) return undefined;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [processing]);
 
   const format = FORMATS.find((f) => f.id === formatId) || FORMATS[0];
   const target = format.target;
@@ -110,6 +130,10 @@ export default function OcrPage() {
       { tables: 0, rows: 0, lines: 0 }
     );
   }, [documents]);
+
+  const elapsedSec = job ? Math.max(0, Math.floor((now - job.startedAt) / 1000)) : 0;
+  const remainSec = job ? Math.max(0, Math.ceil((job.autoCancelAt - now) / 1000)) : 0;
+  const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
   const handleFiles = async (fileList) => {
     const files = Array.from(fileList || []);
@@ -140,40 +164,7 @@ export default function OcrPage() {
       if (next) setFormatId(next.id);
     }
 
-    setProcessing(true);
-    setError(null);
-
-    try {
-      const res = await convertDocuments(files);
-
-      const incoming = (res?.documents || []).map((doc) => ({
-        ...doc,
-        key: `doc-${(docSeq += 1)}`,
-        blocks: (doc.blocks || []).map((block) =>
-          block.type === 'table'
-            ? { ...block, rows: (block.rows || []).map((row) => [...row]) }
-            : { ...block, lines: [...(block.lines || [])] }
-        ),
-        editing: false,
-        busy: false,
-      }));
-
-      setDocuments((prev) => [...prev, ...incoming]);
-
-      const readable = incoming.filter((doc) => !doc.isEmpty).length;
-      if (readable === 0) {
-        setError(
-          res?.error ||
-            'Dokumen tidak dapat dibaca. Coba foto ulang dengan pencahayaan yang lebih baik.'
-        );
-      } else {
-        toast(`${readable} dokumen siap disalin ke ${target === 'word' ? 'Word' : 'Excel'}`);
-      }
-    } catch (err) {
-      setError(errorText(err, 'Gagal mengonversi dokumen'));
-    } finally {
-      setProcessing(false);
-    }
+    await convertFiles(files, target);
   };
 
   const onDrop = (e) => {
@@ -182,78 +173,13 @@ export default function OcrPage() {
     handleFiles(e.dataTransfer.files);
   };
 
-  /**
-   * Perubahan kecil pada hasil: satu baris teks atau satu sel tabel.
-   *
-   * `lineIndex` dihitung global lintas blok teks (bukan per blok), supaya
-   * `ConvertedDoc` cukup memberi satu nomor urut tanpa tahu blok mana yang
-   * memuat baris itu. Kursor di sini harus menempuh urutan yang sama.
-   */
-  const patchLine = (docKey, lineIndex, value) =>
-    setDocuments((prev) =>
-      prev.map((doc) => {
-        if (doc.key !== docKey) return doc;
-
-        let cursor = 0;
-        return {
-          ...doc,
-          blocks: doc.blocks.map((block) => {
-            if (block.type === 'table') return block;
-
-            const lines = block.lines.map((line) => {
-              const at = cursor;
-              cursor += 1;
-              return at === lineIndex ? value : line;
-            });
-
-            return { ...block, lines };
-          }),
-        };
-      })
-    );
-
-  const patchCell = (docKey, blockIndex, rowIndex, colIndex, value) =>
-    setDocuments((prev) =>
-      prev.map((doc) => {
-        if (doc.key !== docKey) return doc;
-        return {
-          ...doc,
-          blocks: doc.blocks.map((block, bi) => {
-            if (bi !== blockIndex) return block;
-            return {
-              ...block,
-              rows: block.rows.map((row, ri) =>
-                ri === rowIndex ? row.map((cell, ci) => (ci === colIndex ? value : cell)) : row
-              ),
-            };
-          }),
-        };
-      })
-    );
-
-  const toggleEditing = (docKey) =>
-    setDocuments((prev) =>
-      prev.map((doc) => (doc.key === docKey ? { ...doc, editing: !doc.editing } : doc))
-    );
-
-  const removeDoc = (docKey) =>
-    setDocuments((prev) => prev.filter((doc) => doc.key !== docKey));
-
-  const clearAll = () => {
-    setDocuments([]);
-    setError(null);
-  };
-
   const handleCopy = async (doc, flavor) => {
     const res = await copyBlocks(doc.blocks, { title: doc.title, flavor });
     toast(res.message, res.ok ? 'success' : 'warning');
   };
 
   const handleDownload = async (doc) => {
-    setDocuments((prev) =>
-      prev.map((d) => (d.key === doc.key ? { ...d, busy: true } : d))
-    );
-
+    setDocBusy(doc.key, true);
     try {
       const { blob, filename } = await exportConverted({
         title: doc.title,
@@ -265,7 +191,7 @@ export default function OcrPage() {
     } catch (err) {
       toast(errorText(err, 'Gagal mengunduh berkas'), 'error');
     } finally {
-      setDocuments((prev) => prev.map((d) => (d.key === doc.key ? { ...d, busy: false } : d)));
+      setDocBusy(doc.key, false);
     }
   };
 
@@ -329,9 +255,14 @@ export default function OcrPage() {
                       style={{ fontSize: '1.75rem' }}
                       aria-hidden="true"
                     />
-                    <p className="mb-1 fw-bold mt-2">Membaca dokumen…</p>
-                    <p className="mb-0 po-text-muted" style={{ fontSize: '0.75rem' }}>
+                    <p className="mb-1 fw-bold mt-2" aria-live="polite">
+                      Membaca dokumen… ({clock(elapsedSec)})
+                    </p>
+                    <p className="mb-1 po-text-muted" style={{ fontSize: '0.75rem' }}>
                       AI Vision dipakai lebih dulu; bila tidak tersedia otomatis jatuh ke Tesseract.
+                    </p>
+                    <p className="mb-0 po-text-muted" style={{ fontSize: '0.72rem' }}>
+                      Pengaman otomatis menghentikan proses dalam {clock(remainSec)} bila terlalu lama.
                     </p>
                     <div className="po-wave" aria-hidden="true">
                       <span />
@@ -342,6 +273,15 @@ export default function OcrPage() {
                       <span />
                       <span />
                       <span />
+                    </div>
+                    <div className="d-flex flex-column align-items-center gap-1 mt-3">
+                      <button type="button" className="btn btn-outline-danger btn-sm" onClick={cancel}>
+                        <i className="bi bi-x-circle me-1" aria-hidden="true" />
+                        Batal
+                      </button>
+                      <span className="po-text-muted" style={{ fontSize: '0.7rem' }}>
+                        Proses tetap berjalan bila Anda pindah halaman.
+                      </span>
                     </div>
                   </div>
                 ) : (

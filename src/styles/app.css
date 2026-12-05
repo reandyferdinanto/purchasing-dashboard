@@ -4883,3 +4883,81 @@ button.po-stat:focus-visible {
     width: 100%;
   }
 }
+
+/* --------------------------------------------------------------------------
+   20. Pengaturan bot (OpenWA + saklar fitur)
+
+   Kartu bot memakai ulang tabel pengaturan (seksi 18); hanya QR dan baris
+   saklar yang butuh aturan sendiri. QR harus tetap berlatar putih di mode
+   gelap agar kamera WhatsApp bisa memindainya.
+   -------------------------------------------------------------------------- */
+.po-qr-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0 1rem;
+}
+
+.po-qr-img {
+  width: min(100%, 260px);
+  height: auto;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--po-white);
+  image-rendering: pixelated;
+}
+
+.po-feature-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.po-feature-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+[data-theme-version='dark'] .po-feature-row {
+  border-bottom-color: var(--po-dark-4);
+}
+
+.po-feature-text {
+  min-width: 0;
+}
+
+.po-feature-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--po-ink);
+}
+
+.po-feature-desc {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-feature-label {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-feature-desc {
+  color: var(--po-dark-muted);
+}
+
+.po-feature-switch {
+  flex: 0 0 auto;
+  padding-top: 0.1rem;
+}
+
+@media (max-width: 575.98px) {
+  .po-feature-row {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}

@@ -196,15 +196,17 @@ export async function commitBatchOCR(pos) {
  * mempertahankan urutan asli isi dokumen, sehingga struk, invoice, atau nota
  * bensin tetap terbaca sebagai kop → tabel → total → catatan.
  */
-export async function convertDocuments(files) {
+export async function convertDocuments(files, { signal } = {}) {
   const formData = new FormData();
   for (const f of files) {
     formData.append('files', f);
   }
   const res = await api.post('/convert/parse', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    // AI Vision boleh memakan waktu lama untuk PDF multi-halaman.
-    timeout: 240000,
+    // Batas waktu diatur oleh ConversionContext (disesuaikan ukuran berkas),
+    // jadi axios tidak memotong lebih dulu. `signal` dipakai tombol Batal.
+    timeout: 0,
+    signal,
   });
   return res.data;
 }
@@ -296,6 +298,60 @@ export async function deleteUser(id) {
 
 export async function changePassword(currentPassword, newPassword) {
   const res = await api.post('/auth/change-password', { currentPassword, newPassword });
+  return res.data;
+}
+
+// ---------------------------------------------------------------------------
+// Bot WhatsApp (OpenWA) & saklar fitur — admin
+// ---------------------------------------------------------------------------
+
+export async function getOpenwaOverview() {
+  const res = await api.get('/openwa/overview');
+  return res.data;
+}
+
+export async function createOpenwaSession(name) {
+  const res = await api.post('/openwa/sessions', { name });
+  return res.data;
+}
+
+export async function activateOpenwaSession(id) {
+  const res = await api.post(`/openwa/sessions/${encodeURIComponent(id)}/activate`);
+  return res.data;
+}
+
+export async function startOpenwaSession(id) {
+  const res = await api.post(`/openwa/sessions/${encodeURIComponent(id)}/start`);
+  return res.data;
+}
+
+export async function stopOpenwaSession(id) {
+  const res = await api.post(`/openwa/sessions/${encodeURIComponent(id)}/stop`);
+  return res.data;
+}
+
+export async function logoutOpenwaSession(id) {
+  const res = await api.post(`/openwa/sessions/${encodeURIComponent(id)}/logout`);
+  return res.data;
+}
+
+export async function deleteOpenwaSession(id) {
+  const res = await api.delete(`/openwa/sessions/${encodeURIComponent(id)}`);
+  return res.data;
+}
+
+export async function getOpenwaQr(id) {
+  const res = await api.get(`/openwa/sessions/${encodeURIComponent(id)}/qr`);
+  return res.data;
+}
+
+export async function getBotFeatures() {
+  const res = await api.get('/openwa/features');
+  return res.data;
+}
+
+export async function setBotFeature(key, enabled) {
+  const res = await api.put(`/openwa/features/${encodeURIComponent(key)}`, { enabled });
   return res.data;
 }
 

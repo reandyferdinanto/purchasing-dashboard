@@ -7,6 +7,7 @@ import AppFooter from './components/layout/AppFooter.jsx';
 import ErrorBoundary from './components/ui/ErrorBoundary.jsx';
 import { LoadingState } from './components/ui/States.jsx';
 import { DataProvider, useData } from './contexts/DataContext.jsx';
+import { ConversionProvider } from './contexts/ConversionContext.jsx';
 import { useAuth } from './contexts/AuthContext.jsx';
 import { formatDate } from './lib/format.js';
 
@@ -90,16 +91,18 @@ function ProtectedRoutes() {
   // 401 — derau di log server dan tiga spinner yang tidak ada gunanya.
   return (
     <DataProvider>
-      <Shell>
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/po-2026" element={<PoSheetPage />} />
-          <Route path="/multi-ocr" element={<OcrPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </Shell>
+      <ConversionProvider>
+        <Shell>
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/po-2026" element={<PoSheetPage />} />
+            <Route path="/multi-ocr" element={<OcrPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </Shell>
+      </ConversionProvider>
     </DataProvider>
   );
 }

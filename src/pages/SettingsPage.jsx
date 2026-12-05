@@ -12,6 +12,8 @@ import {
   updateUser,
 } from '../services/api.js';
 import { formatDate } from '../lib/format.js';
+import BotWhatsappCard from '../components/settings/BotWhatsappCard.jsx';
+import BotFeaturesCard from '../components/settings/BotFeaturesCard.jsx';
 
 /**
  * Pengaturan akun & keamanan.
@@ -453,6 +455,18 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      {/* ---------------- Bot WhatsApp & fitur (admin) ---------------- */}
+      {isAdmin && (
+        <div className="row g-3 mt-1">
+          <div className="col-xl-7">
+            <BotWhatsappCard />
+          </div>
+          <div className="col-xl-5">
+            <BotFeaturesCard />
+          </div>
+        </div>
+      )}
 
       {/* ---------------- Modal tambah / ubah ---------------- */}
       <Modal
