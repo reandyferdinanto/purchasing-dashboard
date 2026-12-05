@@ -1,0 +1,4139 @@
+/* ==========================================================================
+   app.css — lapisan tambahan di atas stylesheet W3Admin.
+   Semua warna memakai CSS variable template (--primary, --secondary, --border…)
+   supaya dark mode otomatis ikut tanpa satu baris override.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Variabel bantu
+
+   Template W3Admin tidak punya `--border` / `--card-bg`; dua nama itu
+   dipakai di seluruh berkas ini, jadi di-alias dari variable template agar
+   dark mode tetap otomatis (template mengubah latar kartu putih menjadi gelap lewat selector
+   `[data-theme-version="dark"] .card`).
+   -------------------------------------------------------------------------- */
+:root {
+  --po-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --po-sidebar-width: 18.75rem;
+  --po-header-height: 5.65rem;
+  /* Lebar foto pratinjau berita. Tingginya TIDAK dipatok: selalu diturunkan
+     dari `aspect-ratio: 16 / 9`, jadi kotak foto tidak mungkin memangkas
+     gambar. Satu nilai dipakai oleh foto, tombol panah, dan kerangka muat —
+     sebelumnya masing-masing menghitung sendiri dan bisa melenceng. */
+  --po-hero-w: 12.5rem;
+  /* Jarak antar-slide carousel berita. Nilai ini WAJIB sama dengan
+     `AUTOPLAY_MS` di `NewsFeed.jsx` — CSS memakainya untuk bilah progres,
+     JS memakainya untuk timer. Kalau salah satunya diubah sendirian, bilah
+     akan penuh sebelum atau sesudah gambar berganti. */
+  --po-autoplay-ms: 3s;
+  /* Lapisan z-index. Template memakai 9999 untuk nav-control; nama semantik di
+     sini menjaga angka ajaib tidak tersebar. */
+  --po-z-nav: 9999;
+  /* --po-good / --po-bad sudah didefinisikan di tokens.css dan dipakai
+     langsung lewat var(--po-good) / var(--po-bad). */
+
+  --border: var(--bs-border-color);
+  --card-bg: var(--bs-card-bg);
+}
+
+[data-theme-version='dark'] {
+  --border: var(--po-dark-4);
+  --card-bg: var(--po-dark-2);
+}
+
+/* --------------------------------------------------------------------------
+   2. Root shell
+   -------------------------------------------------------------------------- */
+#main-wrapper {
+  opacity: 1;
+  min-height: 100dvh;
+}
+
+/* Header kartu W3Admin: judul kiri, aksi kanan.
+   `.po-card-action` dipakai sebagai ganti `.card-action` template yang
+   memaksa setiap anak <a> jadi kotak ikon 1.875rem. */
+.card > .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.6rem;
+}
+
+.po-card-heading {
+  min-width: 0;
+}
+
+.po-card-sub {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--po-subtle);
+  margin-top: 0.15rem;
+}
+
+/* Teks sekunder bawaan app.
+   Template memaksa `.text-muted` pada warna abu yang hanya ~3.5:1 di atas
+   putih; kelas ini memakai token sehingga ikut mode gelap dan tetap di atas
+   ambang WCAG 4.5:1. */
+.po-text-muted {
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-text-muted {
+  color: var(--po-dark-muted);
+}
+
+/* Label kecil di atas angka ringkas (mis. "Akumulasi tahun ini").
+   Tidak ada di template; tanpa kelas ini teks mewarisi `--bs-body-color`
+   bawaan template yang hanya ~3.5:1 di atas surface. */
+.po-stat-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-stat-label {
+  color: var(--po-dark-muted);
+}
+
+/* Angka ringkas yang menonjol (mis. "50,0 %"). */
+.po-metric-inline {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-metric-inline {
+  color: var(--po-dark-text-2);
+}
+
+.po-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+
+[data-theme-version='dark'] .po-card-sub {
+  color: var(--po-dark-muted);
+}
+
+/* Kolom kanan dashboard menumpuk beberapa kartu. Dua hal harus dilawan:
+     1. `.row` membuat kolom melar setinggi kolom tertinggi → `align-self`.
+     2. template punya `.card { height: calc(100% - 20px) }` yang lalu
+        memaksa setiap kartu memenuhi tinggi kolom → `height: auto`.
+   Tanpa keduanya, kartu kalender ikut memanjang ~900px. */
+.po-dash-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-self: flex-start;
+}
+
+.po-dash-aside > .card {
+  flex: 0 0 auto;
+  height: auto;
+  margin-bottom: 0;
+}
+
+/* Kolom kanan dashboard menumpuk berita + ringkasan transaksi. Sama seperti
+   kolom kiri: template punya `.card { height: calc(100% - 20px) }` yang akan
+   memaksa setiap kartu memenuhi tinggi kolom. */
+.po-dash-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-self: flex-start;
+}
+
+.po-dash-main > .card {
+  flex: 0 0 auto;
+  height: auto;
+  margin-bottom: 0;
+}
+
+/* --- Ringkasan transaksi versi dashboard ---------------------------------
+   Hanya baris KPI + progres. Grafik bulanan dan peringkat tetap di halaman
+   Sheet PO 2026; di sini keduanya hanya akan menambah tinggi tanpa menjawab
+   pertanyaan "berapa beban kerja hari ini". */
+.po-dash-sum-bar {
+  margin-top: 0.6rem;
+}
+
+.po-dash-sum-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+/* KPI di dalam kartu ringkasan dibuat lebih ringkas dari versi halaman tabel.
+   Kartu di sini hanya ~144px (empat kolom dalam kolom kanan dashboard),
+   sedangkan ikon 25px + jarak 7px + "Rp 136,9 jt" 109px = 141px — sudah
+   melewati ruang yang tersedia. Ikonnya disembunyikan: pada ukuran ini ia
+   memakan 17% lebar tanpa menambah informasi, karena warna latar kartu sudah
+   membedakan keempat KPI.
+
+   Selektor WAJIB sepanjang `.po-stat .icon-box.po-stat-icon` dan
+   `h3.add-visit.po-stat-value`. Aturan umum di bagian 6 memakai
+   `.po-stat .icon-box.po-stat-icon` (0,3,0) dan
+   `.po-stat .add-visit h3.po-stat-value` (0,3,1); versi pendek akan kalah
+   dan perubahannya diam-diam tidak berlaku. */
+.po-dash-sum .po-stat .icon-box.po-stat-icon {
+  display: none;
+}
+
+.po-dash-sum .po-stat .add-visit {
+  min-width: 0;
+  margin-left: 0;
+}
+
+.po-dash-sum .po-stat .add-visit h3.po-stat-value {
+  font-size: 1.02rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Angka & kode selalu monospace agar kolom nominal rata */
+.num,
+.mono {
+  font-family: var(--po-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Brand text di nav-header (template memakai SVG, kita pakai teks) */
+.po-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.55rem;
+  background: var(--primary);
+  color: var(--po-navy);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex: 0 0 auto;
+}
+
+/* Nav header berlatar gelap (data-nav-headerbg=color_13) → teks putih */
+.po-brand-text {
+  margin-left: 0.65rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--po-white);
+  white-space: nowrap;
+}
+
+[data-sidebar-style='mini'] .po-brand-text,
+[data-sidebar-style='compact'] .po-brand-text,
+[data-sidebar-style='icon-hover'] .po-brand-text {
+  display: none;
+}
+
+/* Template menyusutkan `.nav-header` menjadi 5rem di bawah 64rem, tetapi
+   `data-sidebar-style` masih boleh `full` di lebar itu (pilihan user), jadi
+   kolom brand jadi 5rem sementara sidebar 18.75rem — mark "PO" menggantung di
+   kiri dan teks brand meluber. Samakan lebarnya dengan sidebar yang aktif. */
+@media (max-width: 63.9375rem) {
+  .po-brand-text {
+    display: none;
+  }
+
+  [data-sidebar-style='full'] .nav-header {
+    width: var(--po-sidebar-width);
+  }
+
+  [data-sidebar-style='full'] .nav-header .brand-logo {
+    justify-content: flex-start;
+    padding-left: 1.25rem;
+  }
+
+  /* Template menganggap `full` otomatis menyusut di bawah 64rem, jadi
+     `.header` hanya diberi `padding-left: 5rem`. Akibatnya judul header
+     tertimpa sidebar yang masih 18.75rem lebar. Karena di sini `full` tetap
+     dihormati sampai 768px (pilihan user), header disamakan dengan sidebar. */
+  [data-sidebar-style='full'] .header {
+    padding-left: var(--po-sidebar-width);
+  }
+
+  [data-sidebar-style='full'] .header .header-content {
+    padding-left: 6.25rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. Header
+
+   `.header` memakai `--headerbg` (navy gelap) tetapi `.header .header-content`
+   milik template menimpanya dengan permukaan terang - jadi area konten header
+   tetap TERANG dan teks di dalamnya harus gelap. Yang gelap hanya pita tipis
+   di sekeliling panel. `nav-control` (hamburger) limau dengan garis putih
+   persis seperti template.
+   -------------------------------------------------------------------------- */
+.nav-control {
+  background-color: var(--primary);
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-control .hamburger {
+  left: 0;
+  top: 0;
+}
+
+.nav-control .hamburger .line {
+  background-color: var(--po-white);
+  width: 1.125rem;
+  height: 1px;
+  margin: 3px auto;
+}
+
+/* Ikon panah-balik saat sidebar sudah mengecil.
+   Template mengganti hamburger menjadi panah lewat `.menu-toggle`, tetapi di
+   sini state sidebar dipegang React, jadi ikon dipilih langsung dari
+   `sidebarStyle` dan dibedakan dengan class `.is-back`. */
+.nav-control.is-back {
+  right: -4rem;
+}
+
+.nav-control.is-back .po-nav-back-glyph {
+  color: var(--po-navy);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+/* Di sidebar mini template menyembunyikan tombol nav-control sepenuhnya
+   (`[data-sidebar-style="mini"] .nav-control { display: none }`), padahal di
+   sini tombol itu satu-satunya cara memperlebar sidebar kembali. Tampilkan
+   ulang di posisi yang sama dengan hamburger (menempel di luar nav-header). */
+[data-sidebar-style='mini'] .nav-control.po-nav-control {
+  display: inline-flex;
+  z-index: var(--po-z-nav);
+  right: -4rem;
+}
+
+/* Beri ruang untuk tombol di atas: template memakai padding-left 2.5rem pada
+   mode mini sehingga judul header tertimpa panah balik. */
+[data-sidebar-style='mini'] .header .header-content {
+  padding-left: 6rem;
+}
+
+.po-header-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--title);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.po-header-sub {
+  font-size: 0.75rem;
+  color: var(--po-muted-soft);
+  margin: 0.15rem 0 0;
+}
+
+[data-theme-version='dark'] .po-header-sub {
+  color: var(--po-dark-muted);
+}
+
+.po-header-sync {
+  color: var(--po-subtle-2);
+  margin-left: 0.4rem;
+}
+
+.po-header-btn {
+  white-space: nowrap;
+}
+
+.bi.spin {
+  animation: poSpin 0.9s linear infinite;
+  display: inline-block;
+}
+
+.po-sync-dot {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--primary);
+  margin-right: 0.35rem;
+  vertical-align: middle;
+  box-shadow: 0 0 0 0 var(--rgba-primary-4);
+  animation: poPulse 2.4s ease-out infinite;
+}
+
+@keyframes poPulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--rgba-primary-4);
+  }
+  70% {
+    box-shadow: 0 0 0 0.5rem rgba(160, 207, 26, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(160, 207, 26, 0);
+  }
+}
+
+/* Tombol ikon bulat di header (header terang) */
+.po-icon-btn {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--title);
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.po-icon-btn:hover,
+.po-icon-btn:focus-visible {
+  background: var(--rgba-primary-1);
+  color: var(--primary-dark);
+}
+
+[data-theme-version='dark'] .po-icon-btn {
+  color: var(--po-dark-text);
+}
+
+[data-theme-version='dark'] .po-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--primary);
+}
+
+/* --------------------------------------------------------------------------
+   4. Kurs ticker (header)
+
+   Chip ringkas di header terang; detail lengkap ada di kartu Kurs USD pada
+   dashboard.
+   -------------------------------------------------------------------------- */
+/* Chip kurs di header tidak boleh menyusut — nilai rupiah 6 digit
+   (mis. 18.431) terpotong kalau flex item dibiarkan shrink. */
+.header-right .nav-item {
+  flex: 0 0 auto;
+}
+
+/* Grup aksi kanan header: beri jarak antar kontrol. Template hanya memakai
+   `padding-left: 0` sehingga chip kurs, tombol Sync, dan toggle tema saling
+   menempel tanpa padding sama sekali. */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-left: 0.75rem;
+}
+
+.po-kurs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.375rem;
+  background: var(--rgba-primary-1);
+  border: 1px solid var(--rgba-primary-2);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.po-kurs-label {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--primary-dark);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.po-kurs-value {
+  font-family: var(--po-mono);
+  font-weight: 600;
+  color: var(--title);
+}
+
+.po-kurs-trend.is-up {
+  color: var(--po-good);
+}
+
+.po-kurs-trend.is-down {
+  color: var(--po-bad);
+}
+
+[data-theme-version='dark'] .po-kurs-label {
+  color: var(--primary);
+}
+
+[data-theme-version='dark'] .po-kurs-value {
+  color: var(--po-dark-text-2);
+}
+
+.po-kurs button {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.po-kurs button:hover {
+  opacity: 1;
+}
+
+/* Tombol refresh di dalam chip kurs.
+   Sebelumnya ukurannya ditulis sebagai inline style di JSX; sekarang jadi
+   kelas agar seragam dan mengikuti token jarak. */
+.po-kurs-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.po-kurs-refresh:hover,
+.po-kurs-refresh:focus-visible {
+  opacity: 1;
+  background: var(--rgba-primary-3);
+}
+
+.po-kurs-refresh:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+/* Samakan tinggi kontrol kanan header (chip kurs, tombol Sync, toggle tema)
+   supaya tidak tampak berhimpit dan tidak saling menonjol. */
+.header-right .po-kurs,
+.header-right .po-header-btn,
+.header-right .po-icon-btn {
+  min-height: 2.15rem;
+}
+
+.header-right .po-kurs {
+  height: 2.15rem;
+  padding: 0 0.6rem;
+}
+
+.header-right .po-icon-btn {
+  width: 2.15rem;
+  height: 2.15rem;
+  font-size: 1rem;
+}
+
+/* --------------------------------------------------------------------------
+   5. Sidebar
+
+   Template memakai sidebar 18.75rem dengan item:
+     div.menu-icon (57px, lingkaran, latar --primary-light saat aktif)
+     span.nav-text
+   dan submenu <li><a> dengan penanda berlian `--primary-light` dari
+   `.metismenu ul li:before`. Penanda itu hanya muncul saat
+   `data-sidebar-style="full"`; mini/compact sudah menanganinya sendiri.
+   -------------------------------------------------------------------------- */
+.deznav .metismenu > li > a .nav-text {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+[data-theme-version='dark'] .deznav .metismenu > li > a .nav-text {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Judul grup menu (jika ada) */
+.deznav .metismenu .menu-title {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Submenu: tautan harus putih, bukan mewarisi `--primary` dari `mm-active` */
+.deznav .metismenu ul a {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.875rem;
+}
+
+.deznav .metismenu ul a:hover,
+.deznav .metismenu ul a:focus {
+  color: var(--po-white);
+}
+
+.deznav .metismenu ul li.mm-active > a,
+.deznav .metismenu ul a.mm-active,
+.deznav .metismenu ul a.active {
+  color: var(--po-white);
+  font-weight: 500;
+}
+
+/* Penanda berlian submenu memakai --primary-light (limau terang) di atas
+   sidebar gelap; template memakai nilai yang sama, cukup pastikan terlihat */
+.deznav .metismenu ul li:before {
+  background: var(--primary-light);
+}
+
+/* Ikon menu: lingkaran 50px, latar transparan, ikon putih.
+   Saat aktif template mengganti latar jadi `--primary-light`.
+
+   Penting: template memaksa warna semua <i> di dalam menu (bahkan dengan
+   prioritas tertinggi pada varian sidebar gelap), sehingga ikon aktif akan
+   selalu putih di atas lingkaran limau (kontras ~1.4:1, tidak terbaca).
+   Karena itu ikon di sini dirender sebagai <span class="bi …"> — Bootstrap
+   Icons bekerja lewat kelas pada elemen apa pun — dan warnanya diatur di sini. */
+.deznav .metismenu > li > a .menu-icon {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.deznav .metismenu > li > a .menu-icon > .po-menu-glyph {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+[data-layout][data-sidebar-style][data-sidebarbg] .deznav .metismenu > li.mm-active > a .menu-icon,
+[data-layout][data-sidebar-style][data-sidebarbg] .deznav .metismenu > li > a:hover .menu-icon {
+  background-color: var(--primary-light);
+}
+
+[data-layout][data-sidebar-style][data-sidebarbg] .deznav .metismenu > li.mm-active > a .menu-icon > .po-menu-glyph,
+[data-layout][data-sidebar-style][data-sidebarbg] .deznav .metismenu > li > a:hover .menu-icon > .po-menu-glyph {
+  color: var(--po-navy);
+}
+
+/* Badge jumlah baris pada item menu.
+   Template memaksa warna semua <a> di sidebar lewat aturan
+   `[data-sidebarbg="color_13"] .deznav .metismenu a` yang memakai prioritas
+   tinggi. Aturan itu hanya mengenai elemen <a>; badge adalah anaknya, jadi
+   deklarasi eksplisit di bawah menang atas pewarisan tanpa perlu memaksa. */
+.deznav .metismenu > li > a .po-nav-badge,
+.deznav .metismenu ul a .po-nav-badge {
+  margin-left: 0.5rem;
+  font-family: var(--po-mono);
+  font-size: 0.7rem;
+  line-height: 1.1;
+  padding: 0.2rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--primary-light);
+  color: var(--po-navy);
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+[data-theme-version='dark'] .deznav .metismenu ul a .po-nav-badge {
+  background: var(--primary-light);
+  color: var(--po-navy);
+}
+
+/* Badge pada item menu harus tetap terlihat saat sidebar mini */
+[data-sidebar-style='mini'] .deznav .metismenu ul .po-nav-badge,
+[data-sidebar-style='icon-hover'] .deznav .metismenu ul .po-nav-badge {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   6. KPI / widget stat
+
+   Markup mengikuti widget `index-3.html`: .card.bg-*-light > .card-header.p-2
+   > .d-flex.diposit-bg > .icon-box + .add-visit. class `.po-stat*` di sini
+   hanya menyesuaikan ukuran teks agar nominal rupiah tidak pecah baris;
+   warna & padding tetap dari template.
+   -------------------------------------------------------------------------- */
+.po-stat {
+  height: 100%;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* Label kecil di atas nilai — template `.add-visit h6` default 0.938rem */
+.po-stat .add-visit h6 {
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--po-navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Nilai KPI: template `.add-visit h3` = 16px/700. Nominal rupiah butuh
+   lebar lebih, jadi ukurannya diturunkan sedikit dan tidak boleh membungkus. */
+.po-stat .add-visit h3.po-stat-value {
+  font-family: var(--po-mono);
+  font-size: 1.18rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0.1rem 0 0;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+/* Varian `.po-stat-value` di luar kartu KPI (mis. total pada grafik).
+   Tanpa ini teksnya mewarisi `--bs-body-color` bawaan template — hanya
+   ~3.5:1 di atas putih. Aturan `.po-stat .add-visit h3.po-stat-value` di atas
+   tetap menang untuk kartu KPI karena spesifisitasnya lebih tinggi. */
+.po-stat-value {
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-stat-value {
+  color: var(--po-dark-text-2);
+}
+
+.po-stat-note {
+  font-size: 0.66rem;
+  line-height: 1.3;
+  color: var(--po-body);
+  margin: 0.15rem 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Catatan di luar kartu pastel (mis. Status PO) pada mode gelap */
+[data-theme-version='dark'] .content-body .card .po-stat-note {
+  color: var(--po-faint);
+}
+
+/* Kartu pastel KPI tetap memakai teks gelap walau mode gelap.
+   `.po-stat-value` memakai `--secondary` yang di mode gelap berubah menjadi abu
+   redup — di atas pastel terang itu kontras ~2.8:1. Nilai KPI adalah
+   informasi utama, jadi dikunci ke tinta navy. */
+[data-theme-version='dark'] .content-body .card[class*='bg-'] .add-visit h6,
+[data-theme-version='dark'] .content-body .card[class*='bg-'] .add-visit h3.po-stat-value,
+[data-theme-version='dark'] .content-body .card[class*='bg-'] .po-stat-note,
+[data-theme-version='dark'] .content-body .card[class*='bg-'] .po-stat-value {
+  color: var(--po-navy);
+}
+
+/* Rona "is-up / is-down" di atas pastel juga perlu versi gelapnya. */
+[data-theme-version='dark'] .content-body .card[class*='bg-'] .po-kurs-delta.is-up {
+  color: var(--po-good);
+}
+
+[data-theme-version='dark'] .content-body .card[class*='bg-'] .po-kurs-delta.is-down {
+  color: var(--po-bad);
+}
+
+/* Ikon di dalam `.icon-box.rounded-circle` — template sudah mengatur
+   ukuran (1.75rem) dan latar `rgba(255,255,255,.5)` lewat `.diposit-bg` */
+.po-stat .icon-box.po-stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--secondary);
+  font-size: 0.95rem;
+}
+
+/* Kartu KPI yang bisa diklik (filter) */
+button.po-stat {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+
+button.po-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1.25rem -0.5rem rgba(17, 24, 40, 0.25);
+}
+
+button.po-stat.is-active {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+button.po-stat:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Kartu ber-tone pastel tetap memakai teks gelap di mode gelap
+   (template hanya mengatur `.add-visit`; label & catatan perlu ikut) */
+[data-theme-version='dark'] .po-stat .add-visit h6,
+[data-theme-version='dark'] .po-stat-note {
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-stat .icon-box.po-stat-icon {
+  color: var(--po-ink);
+}
+
+/* --------------------------------------------------------------------------
+   7. Toolbar tabel
+   -------------------------------------------------------------------------- */
+.po-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-toolbar {
+  border-color: var(--po-dark-4);
+}
+
+.po-toolbar .po-search {
+  flex: 1 1 16rem;
+  min-width: 12rem;
+  max-width: 26rem;
+}
+
+.po-toolbar .form-control,
+.po-toolbar .form-select {
+  font-size: 0.82rem;
+}
+
+/* Select jumlah baris: lebarkan sesuai isi, jangan penuh seperti form-select
+   Bootstrap (yang default-nya `width: 100%`). */
+.po-toolbar .po-page-size {
+  width: auto;
+  min-width: 5.75rem;
+}
+
+/* Grup aksi (page size + tombol PO Baru) menempel ke kanan pada layar lebar. */
+.po-toolbar-actions {
+  flex: 0 0 auto;
+}
+
+/* Segmented filter — memakai pola `.mix-chart-tab .nav-link` template:
+   pill abu-abu, sudut 0.375rem, aktif memakai `--primary-light`. */
+.po-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  background: transparent;
+}
+
+.po-seg button {
+  border: 0;
+  background: var(--po-surface-3);
+  padding: 4px 15px;
+  border-radius: 0.375rem;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--po-navy);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.po-seg button:hover {
+  background: var(--primary-light);
+}
+
+.po-seg button.is-active {
+  background: var(--primary-light);
+  color: var(--po-navy);
+}
+
+.po-seg button .po-seg-count {
+  font-family: var(--po-mono);
+  font-size: 0.68rem;
+  margin-left: 0.3rem;
+  opacity: 0.65;
+}
+
+.po-seg button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+[data-theme-version='dark'] .po-seg button {
+  background: var(--po-dark-4);
+  color: var(--po-white);
+}
+
+[data-theme-version='dark'] .po-seg button.is-active {
+  background: var(--primary);
+  color: var(--po-navy);
+}
+
+/* --------------------------------------------------------------------------
+   7b. Tombol
+   -------------------------------------------------------------------------- */
+
+/* Template memaksa semua `.btn-primary` (dan varian `.btn-*` lain) memakai teks
+   putih lewat aturan `.btn.btn-primary`. Di atas limau `--primary` itu rasio
+   kontrasnya hanya ~1.8:1 — jauh di bawah WCAG 4.5:1 dan praktis tidak
+   terbaca. Template sendiri sudah memakai teks gelap untuk `.btn-primary` di
+   `index-3`, jadi di sini diikuti: teks navy di atas limau. */
+.btn-primary,
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary:disabled {
+  color: var(--po-navy);
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--po-navy);
+  outline-offset: 2px;
+}
+
+/* Tombol garis (Reset filter, Batalkan, dsb.) memakai `--primary` sebagai teks
+   di atas latar kartu; di mode gelap `--primary` limau sudah cukup kontras,
+   tetapi di mode terang teks limau di atas putih gagal kontras. */
+.btn-outline-primary {
+  color: var(--po-primary-ink);
+  border-color: var(--po-primary-ink);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--po-navy);
+}
+
+/* Di latar gelap, tinta gelap tidak terbaca; pakai limau template apa adanya. */
+[data-theme-version='dark'] .btn-outline-primary {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+[data-theme-version='dark'] .btn-outline-primary:hover,
+[data-theme-version='dark'] .btn-outline-primary:focus,
+[data-theme-version='dark'] .btn-outline-primary:active {
+  background-color: var(--primary);
+  color: var(--po-navy);
+}
+
+/* `.btn-outline-secondary` di mode gelap mewarisi `--bs-body-color` (abu
+   bawaan template) di atas kartu gelap: hanya ~3.9:1. Warna netral yang
+   lebih terang wajib dipakai supaya label "Kosongkan", "Koreksi", dan tombol
+   utilitas lain terbaca. */
+[data-theme-version='dark'] .btn-outline-secondary {
+  color: var(--po-dark-text);
+  border-color: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .btn-outline-secondary:hover,
+[data-theme-version='dark'] .btn-outline-secondary:focus,
+[data-theme-version='dark'] .btn-outline-secondary:active {
+  background-color: var(--po-dark-3);
+  border-color: var(--po-dark-muted);
+  color: var(--po-dark-text-2);
+}
+
+/* --------------------------------------------------------------------------
+   8. Tabel spreadsheet PO 2026 (23 kolom A–W, kolom sticky)
+   -------------------------------------------------------------------------- */
+.po-sheet-scroll {
+  overflow: auto;
+  max-height: calc(100dvh - 22rem);
+  min-height: 18rem;
+}
+
+.po-sheet {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: max-content;
+  font-size: 0.74rem;
+  margin: 0;
+}
+
+.po-sheet th,
+.po-sheet td {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.4rem 0.45rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--card-bg, var(--po-white));
+  color: var(--po-dark-3);
+  vertical-align: middle;
+}
+
+[data-theme-version='dark'] .po-sheet th,
+[data-theme-version='dark'] .po-sheet td {
+  border-color: var(--po-dark-4);
+  background: var(--po-dark-2);
+  color: var(--po-dark-text);
+}
+
+/* Header huruf kolom (A, B, C …) */
+.po-sheet .po-col-letter {
+  background: var(--po-surface);
+  color: var(--po-subtle);
+  text-align: center;
+  font-family: var(--po-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 0.2rem 0.25rem;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+[data-theme-version='dark'] .po-sheet .po-col-letter {
+  background: var(--po-dark-1);
+  color: var(--po-dark-muted);
+}
+
+/* Header judul kolom */
+.po-sheet .po-col-head {
+  background: var(--po-surface-2);
+  color: var(--po-dark-3);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  position: sticky;
+  top: 1.25rem;
+  z-index: 3;
+}
+
+[data-theme-version='dark'] .po-sheet .po-col-head {
+  background: var(--po-dark-3);
+  color: var(--po-dark-text);
+}
+
+/* Warna penanda zona kolom: barang / total / grpo */
+.po-sheet .po-col-head.zone-barang {
+  box-shadow: inset 0 2px 0 var(--po-success);
+}
+
+.po-sheet .po-col-head.zone-total {
+  box-shadow: inset 0 2px 0 var(--po-info);
+}
+
+.po-sheet .po-col-head.zone-grpo {
+  box-shadow: inset 0 2px 0 var(--po-warning);
+}
+
+/* Gutter nomor baris + 2 kolom sticky pertama */
+.po-sheet .po-row-num {
+  background: var(--po-surface);
+  color: var(--po-subtle);
+  text-align: center;
+  font-family: var(--po-mono);
+  font-size: 0.62rem;
+  width: 2.5rem;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+[data-theme-version='dark'] .po-sheet .po-row-num {
+  background: var(--po-dark-1);
+  color: var(--po-dark-muted);
+}
+
+.po-sheet .po-sticky-1 {
+  position: sticky;
+  left: 2.5rem;
+  z-index: 2;
+}
+
+.po-sheet .po-sticky-2 {
+  position: sticky;
+  left: 5.5rem;
+  z-index: 2;
+}
+
+.po-sheet .po-freeze-edge {
+  border-right: 2px solid var(--po-line);
+}
+
+[data-theme-version='dark'] .po-sheet .po-freeze-edge {
+  border-right-color: var(--po-muted);
+}
+
+/* Baris data */
+.po-sheet tbody tr {
+  cursor: pointer;
+}
+
+.po-sheet tbody tr:hover td {
+  background: var(--rgba-primary-1);
+}
+
+.po-sheet tbody tr:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.po-sheet tbody tr.is-selected td {
+  background: var(--rgba-primary-2);
+}
+
+.po-sheet tbody tr.is-selected td.po-row-num {
+  background: var(--primary);
+  color: var(--po-navy);
+  font-weight: 700;
+}
+
+[data-theme-version='dark'] .po-sheet tbody tr:hover td {
+  background: rgba(160, 207, 26, 0.1);
+}
+
+[data-theme-version='dark'] .po-sheet tbody tr.is-selected td {
+  background: rgba(160, 207, 26, 0.18);
+}
+
+[data-theme-version='dark'] .po-sheet tbody tr.is-selected td.po-row-num {
+  background: var(--primary);
+  color: var(--po-navy);
+}
+
+.po-sheet .is-right {
+  text-align: right;
+}
+
+.po-sheet .is-center {
+  text-align: center;
+}
+
+.po-sheet .is-muted {
+  color: var(--po-subtle-2);
+}
+
+[data-theme-version='dark'] .po-sheet .is-muted {
+  color: var(--po-dark-muted);
+}
+
+/* Bar status di bawah tabel */
+.po-sheet-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--po-subtle);
+}
+
+/* Template memaksa `.card { height: calc(100% - 20px) }`, sehingga kartu tabel
+   jadi 20px lebih pendek daripada isinya dan baris status tertimpa.
+   Kartu sheet tumbuh mengikuti konten. */
+.po-sheet-card {
+  height: auto;
+}
+
+[data-theme-version='dark'] .po-sheet-status {
+  border-color: var(--po-dark-4);
+  color: var(--po-dark-muted);
+}
+
+/* --------------------------------------------------------------------------
+   9. Inspector (kolom kanan desktop / offcanvas mobile)
+   -------------------------------------------------------------------------- */
+.po-inspector {
+  position: sticky;
+  top: calc(var(--po-header-height) + 1rem);
+}
+
+.po-inspector-card {
+  max-height: calc(100dvh - var(--po-header-height) - 2rem);
+  overflow-y: auto;
+}
+
+.po-kv {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.35rem 0.5rem;
+  font-size: 0.78rem;
+  margin: 0 0 0.9rem;
+}
+
+.po-kv dt {
+  color: var(--po-subtle);
+  font-weight: 500;
+}
+
+.po-kv dd {
+  margin: 0;
+  color: var(--title);
+  font-weight: 600;
+  word-break: break-word;
+}
+
+[data-theme-version='dark'] .po-kv dt {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-kv dd {
+  color: var(--po-dark-text);
+}
+
+/* Progress kelengkapan 3 tahap */
+.po-progress {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--po-surface-2);
+  overflow: hidden;
+  margin: 0.25rem 0 0.6rem;
+}
+
+.po-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.3s ease;
+}
+
+[data-theme-version='dark'] .po-progress {
+  background: var(--po-dark-4);
+}
+
+.po-steps {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.po-step {
+  flex: 1;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.5rem;
+  text-align: center;
+  font-size: 0.68rem;
+}
+
+.po-step strong {
+  display: block;
+  font-size: 0.72rem;
+}
+
+.po-step.is-done {
+  border-color: var(--primary);
+  background: var(--rgba-primary-1);
+}
+
+[data-theme-version='dark'] .po-step {
+  border-color: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .po-step.is-done {
+  border-color: var(--primary);
+}
+
+/* Daftar item PO */
+.po-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+}
+
+.po-item-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.po-item-list li:last-child {
+  border-bottom: 0;
+}
+
+[data-theme-version='dark'] .po-item-list li {
+  border-color: var(--po-dark-4);
+}
+
+/* --------------------------------------------------------------------------
+   10. Kalender ringkasan transaksi
+   -------------------------------------------------------------------------- */
+.po-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.po-cal-head {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--po-subtle);
+  text-align: center;
+  padding-bottom: 0.2rem;
+}
+
+[data-theme-version='dark'] .po-cal-head {
+  color: var(--po-dark-muted);
+}
+
+.po-cal-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 3.4rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.3rem 0.35rem;
+  font-size: 0.68rem;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.po-cal-cell.is-empty {
+  border-color: transparent;
+  cursor: default;
+}
+
+.po-cal-cell.is-today {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.po-cal-cell:hover {
+  background: var(--rgba-primary-1);
+}
+
+.po-cal-cell:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.po-cal-day {
+  font-family: var(--po-mono);
+  font-weight: 600;
+  color: var(--po-muted);
+  line-height: 1;
+  display: block;
+}
+
+[data-theme-version='dark'] .po-cal-cell {
+  border-color: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .po-cal-day {
+  color: var(--po-faint-2);
+}
+
+.po-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  font-size: 0.7rem;
+  color: var(--po-muted);
+  margin-top: 0.75rem;
+}
+
+.po-cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+[data-theme-version='dark'] .po-cal-legend {
+  color: var(--po-dark-muted);
+}
+
+/* Legenda kalender transaksi yang bisa diklik sebagai filter — tidak dipakai
+   lagi oleh kalender libur (legenda di sana statis), tetapi dibiarkan karena
+   masih menjadi pola `.po-cal-legend` yang benar. */
+.po-cal-title {
+  font-size: 0.9rem;
+  min-width: 9rem;
+  text-align: center;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-cal-title {
+  color: var(--po-dark-text-2);
+}
+
+.po-cal-nav {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.85rem;
+}
+
+.po-cal-cell.is-selected {
+  border-color: var(--primary);
+  background: var(--rgba-primary-2);
+}
+
+.po-cal-cell.is-selected .po-cal-day {
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
+[data-theme-version='dark'] .po-cal-cell.is-selected .po-cal-day {
+  color: var(--primary);
+}
+
+/* Panel rincian tanggal */
+.po-cal-detail {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-cal-detail {
+  border-color: var(--po-dark-4);
+}
+
+/* --------------------------------------------------------------------------
+   11. Modal & form
+   -------------------------------------------------------------------------- */
+.po-modal-lg .modal-content {
+  border-radius: 0.75rem;
+}
+
+.po-form-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--po-muted);
+  margin-bottom: 0.25rem;
+  display: block;
+}
+
+[data-theme-version='dark'] .po-form-label {
+  color: var(--po-faint-2);
+}
+
+.po-req {
+  color: var(--po-danger);
+}
+
+.po-error {
+  color: var(--po-danger);
+  font-size: 0.7rem;
+  margin-top: 0.2rem;
+}
+
+.po-item-card {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+  margin-bottom: 0.6rem;
+}
+
+[data-theme-version='dark'] .po-item-card {
+  border-color: var(--po-dark-4);
+}
+
+.po-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--rgba-primary-1);
+  font-size: 0.8rem;
+}
+
+.po-summary strong {
+  font-family: var(--po-mono);
+}
+
+/* --------------------------------------------------------------------------
+   12. OCR
+   -------------------------------------------------------------------------- */
+.po-ocr-steps {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.78rem;
+  color: var(--po-body-soft);
+}
+
+.po-ocr-steps li {
+  margin-bottom: 0.6rem;
+}
+
+.po-ocr-steps li:last-child {
+  margin-bottom: 0;
+}
+
+[data-theme-version='dark'] .po-ocr-steps {
+  color: var(--po-faint-2);
+}
+
+.po-ocr-note {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 0.9rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--rgba-primary-1);
+  font-size: 0.72rem;
+  color: var(--primary-dark);
+}
+
+[data-theme-version='dark'] .po-ocr-note {
+  color: var(--primary);
+}
+
+/* Kartu hasil ekstraksi */
+.po-ocr-card {
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  padding: 0.85rem;
+  background: var(--card-bg);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.po-ocr-card.is-selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.po-ocr-card.is-error {
+  border-color: var(--po-danger-pastel);
+}
+
+.po-ocr-card.is-grpo {
+  border-left: 3px solid var(--po-warning);
+}
+
+[data-theme-version='dark'] .po-ocr-card {
+  border-color: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .po-ocr-card.is-selected {
+  border-color: var(--primary);
+}
+
+.po-ocr-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-ocr-head {
+  border-color: var(--po-dark-4);
+}
+
+.po-file-chip.is-pdf {
+  border-color: rgba(233, 86, 86, 0.4);
+  color: var(--po-danger-deep);
+}
+
+[data-theme-version='dark'] .po-file-chip.is-pdf {
+  color: var(--po-danger-light);
+}
+
+.po-doc-type {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.25rem;
+  background: rgba(129, 165, 249, 0.2);
+  color: var(--po-info-deep);
+}
+
+.po-doc-type.is-grpo {
+  background: rgba(244, 207, 12, 0.24);
+  /* `--po-warning-deep` (#8a6f00) hanya 4.3:1 di atas tint kuning ini;
+     `--po-warning-ink` dipakai karena lebih gelap dan tetap sewarna. */
+  color: var(--po-warning-ink);
+}
+
+[data-theme-version='dark'] .po-doc-type {
+  color: var(--po-info-light);
+}
+
+[data-theme-version='dark'] .po-doc-type.is-grpo {
+  color: var(--po-warning);
+}
+
+.po-ocr-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-ocr-foot {
+  border-color: var(--po-dark-4);
+}
+
+/* Tabel item hasil OCR */
+.po-ocr-table {
+  font-size: 0.75rem;
+}
+
+.po-ocr-table thead th {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--po-subtle);
+  border-bottom-width: 1px;
+  white-space: nowrap;
+}
+
+.po-ocr-table td,
+.po-ocr-table th {
+  vertical-align: middle;
+  border-color: var(--border);
+  /* Tabel ini berisi nilai uang dan teks hasil OCR — keduanya harus terbaca.
+     `--bs-body-color` bawaan template hanya 3.5:1 di atas permukaan kartu. */
+  color: var(--po-body);
+}
+
+[data-theme-version='dark'] .po-ocr-table td,
+[data-theme-version='dark'] .po-ocr-table th {
+  border-color: var(--po-dark-4);
+  color: var(--po-dark-text);
+}
+
+.po-ocr-table tr.is-unmatched td {
+  background: rgba(244, 207, 12, 0.1);
+}
+
+.po-ocr-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.65rem;
+  color: var(--po-warning-dark);
+  margin-top: 0.15rem;
+}
+
+[data-theme-version='dark'] .po-ocr-warn {
+  color: var(--po-warning);
+}
+
+/* Alert Bootstrap di mode gelap mewarisi `--bs-body-color` (#828690) di atas
+   latar tint gelap — hanya ~3:1. Tinta status yang lebih terang dipakai agar
+   pesan galat dan konfirmasi PO tetap terbaca. */
+[data-theme-version='dark'] .alert {
+  color: var(--po-dark-text);
+}
+
+[data-theme-version='dark'] .alert-success {
+  color: var(--po-good-light);
+}
+
+[data-theme-version='dark'] .alert-danger {
+  color: var(--po-danger-light);
+}
+
+[data-theme-version='dark'] .alert-warning {
+  color: var(--po-warning);
+}
+
+[data-theme-version='dark'] .alert-info {
+  color: var(--po-info-light);
+}
+
+[data-theme-version='dark'] .alert .mono,
+[data-theme-version='dark'] .alert strong {
+  color: inherit;
+}
+
+.po-dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 0.75rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+  background: transparent;
+  width: 100%;
+}
+
+.po-dropzone:hover,
+.po-dropzone:focus-visible,
+.po-dropzone.is-over {
+  border-color: var(--primary);
+  background: var(--rgba-primary-1);
+}
+
+/* Cincin fokus harus tetap terlihat: garis batas saja tidak cukup jelas
+   di atas latar pastel. `outline` bawaan dihapus lalu diganti ring. */
+.po-dropzone:focus-visible {
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 2px;
+}
+
+[data-theme-version='dark'] .po-dropzone {
+  border-color: var(--po-dark-4);
+  color: var(--po-dark-text);
+}
+
+/* Judul dropzone mewarisi `color` tombol; template mengunci warna tombol
+   gelap ke hitam sehingga teks hilang di atas permukaan gelap. */
+[data-theme-version='dark'] .po-dropzone .fw-bold {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-dropzone .bi {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-dropzone:hover,
+[data-theme-version='dark'] .po-dropzone.is-over {
+  border-color: var(--primary);
+  background: rgba(160, 207, 26, 0.08);
+}
+
+.po-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  margin: 0.2rem 0.25rem 0.2rem 0;
+  /* Template menyetel `--bs-body-color` ke abu bawaan; di dalam chip itu hanya
+     3.5:1. Nama berkas adalah informasi, jadi dipakai token teks isi. */
+  color: var(--po-body);
+}
+
+[data-theme-version='dark'] .po-file-chip {
+  border-color: var(--po-dark-4);
+  /* Nama berkas adalah teks isi, bukan hiasan: `--bs-body-color` (#888888)
+     hanya 3.8:1 di atas kartu gelap. */
+  color: var(--po-dark-text);
+}
+
+.po-scan {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  padding: 1.75rem 1rem;
+  text-align: center;
+  background: var(--rgba-primary-1);
+}
+
+.po-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  animation: poLaser 1.8s ease-in-out infinite;
+}
+
+@keyframes poLaser {
+  0% {
+    top: 4%;
+    opacity: 0.4;
+  }
+  50% {
+    top: 92%;
+    opacity: 1;
+  }
+  100% {
+    top: 4%;
+    opacity: 0.4;
+  }
+}
+
+.po-wave {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.2rem;
+  height: 1.75rem;
+  margin-top: 0.75rem;
+}
+
+.po-wave span {
+  width: 0.28rem;
+  border-radius: 999px;
+  background: var(--primary);
+  animation: poWave 1s ease-in-out infinite;
+}
+
+.po-wave span:nth-child(1) { height: 30%; animation-delay: 0s; }
+.po-wave span:nth-child(2) { height: 55%; animation-delay: 0.12s; }
+.po-wave span:nth-child(3) { height: 80%; animation-delay: 0.24s; }
+.po-wave span:nth-child(4) { height: 45%; animation-delay: 0.36s; }
+.po-wave span:nth-child(5) { height: 90%; animation-delay: 0.48s; }
+.po-wave span:nth-child(6) { height: 60%; animation-delay: 0.6s; }
+.po-wave span:nth-child(7) { height: 35%; animation-delay: 0.72s; }
+.po-wave span:nth-child(8) { height: 70%; animation-delay: 0.84s; }
+
+@keyframes poWave {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* Badge sumber OCR (AI vs Tesseract) */
+.po-source-badge {
+  font-size: 0.66rem;
+  font-family: var(--po-mono);
+  padding: 0.12rem 0.4rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--border);
+  color: var(--po-muted);
+}
+
+.po-source-badge.is-ai {
+  border-color: var(--rgba-primary-4);
+  background: var(--rgba-primary-1);
+  color: var(--primary-dark);
+}
+
+[data-theme-version='dark'] .po-source-badge {
+  border-color: var(--po-dark-4);
+  color: var(--po-faint-2);
+}
+
+[data-theme-version='dark'] .po-source-badge.is-ai {
+  border-color: var(--rgba-primary-4);
+  color: var(--primary);
+}
+
+/* --------------------------------------------------------------------------
+   12a. Konverter universal (Smart Multi-OCR)
+
+   Halaman ini mengubah dokumen apa pun (gambar/PDF) menjadi Excel atau Word.
+   Tiga kelompok gaya di sini:
+     .po-fmt*   — kartu pilihan format tujuan
+     .po-conv*  — pratinjau dokumen hasil konversi (menyerupai kertas)
+     .po-choice* — pemilih dua jalur "Tambah PO Baru"
+   -------------------------------------------------------------------------- */
+
+/* --- Pilihan format ------------------------------------------------------ */
+.po-fmt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (min-width: 992px) {
+  .po-fmt-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.po-fmt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.po-fmt:hover {
+  border-color: var(--primary);
+  background: var(--rgba-primary-1);
+}
+
+.po-fmt:focus-visible {
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 2px;
+}
+
+.po-fmt.is-active {
+  border-color: var(--primary);
+  background: var(--rgba-primary-1);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.po-fmt-icon {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.15rem;
+  color: var(--po-muted);
+  line-height: 1;
+}
+
+.po-fmt.is-active .po-fmt-icon {
+  color: var(--po-primary-ink);
+}
+
+.po-fmt-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--po-body);
+}
+
+.po-fmt-desc {
+  font-size: 0.68rem;
+  color: var(--po-muted);
+  line-height: 1.3;
+}
+
+.po-fmt.is-active .po-fmt-title {
+  color: var(--po-primary-ink);
+}
+
+[data-theme-version='dark'] .po-fmt {
+  border-color: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .po-fmt:hover,
+[data-theme-version='dark'] .po-fmt.is-active {
+  border-color: var(--primary);
+  background: rgba(160, 207, 26, 0.1);
+  box-shadow: none;
+}
+
+[data-theme-version='dark'] .po-fmt-icon,
+[data-theme-version='dark'] .po-fmt-desc {
+  color: var(--po-dark-muted);
+}
+
+/* Latar kartu aktif memberi tint limau di mode gelap, sehingga abu redup
+   (`--po-dark-muted`) turun ke ~4.2:1. Teks deskripsi memakai token yang
+   lebih terang. */
+[data-theme-version='dark'] .po-fmt.is-active .po-fmt-desc {
+  color: var(--po-dark-text);
+}
+
+[data-theme-version='dark'] .po-fmt-title {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-fmt.is-active .po-fmt-icon,
+[data-theme-version='dark'] .po-fmt.is-active .po-fmt-title {
+  color: var(--primary);
+}
+
+/* --- Pratinjau hasil konversi -------------------------------------------- */
+.po-conv-doc {
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  padding: 0.85rem;
+  background: var(--card-bg);
+}
+
+.po-conv-doc.is-error {
+  border-color: var(--po-danger-pastel);
+}
+
+[data-theme-version='dark'] .po-conv-doc {
+  border-color: var(--po-dark-4);
+}
+
+.po-conv-doc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-conv-doc-head {
+  border-color: var(--po-dark-4);
+}
+
+.po-conv-meta {
+  font-size: 0.68rem;
+  color: var(--po-muted);
+}
+
+[data-theme-version='dark'] .po-conv-meta {
+  color: var(--po-dark-muted);
+}
+
+.po-conv-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-conv-title {
+  color: var(--po-dark-text-2);
+}
+
+/*
+ * "Kertas": pratinjau dibuat menyerupai halaman dokumen. Karena isi bisa
+ * lebar (tabel invoice 8+ kolom), bagian ini yang menggulir, bukan kartunya.
+ */
+.po-conv-body {
+  max-height: 22rem;
+  overflow: auto;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--po-paper-line);
+  background: var(--po-paper);
+  color: var(--po-paper-ink);
+}
+
+.po-conv-text + .po-conv-table-wrap,
+.po-conv-table-wrap + .po-conv-text,
+.po-conv-text + .po-conv-text,
+.po-conv-table-wrap + .po-conv-table-wrap {
+  margin-top: 0.6rem;
+}
+
+.po-conv-line {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.po-conv-line-input {
+  margin-bottom: 0.25rem;
+  font-size: 0.78rem;
+}
+
+.po-conv-table-wrap {
+  border: 1px solid var(--po-paper-line);
+  border-radius: 0.3rem;
+}
+
+.po-conv-table {
+  font-size: 0.75rem;
+  margin: 0;
+  --bs-table-bg: transparent;
+  --bs-table-color: inherit;
+}
+
+.po-conv-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--po-paper-head);
+  color: var(--po-paper-ink-soft);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-color: var(--po-paper-line);
+  vertical-align: middle;
+}
+
+.po-conv-table td {
+  border-color: var(--po-paper-line);
+  vertical-align: middle;
+  color: var(--po-paper-ink);
+}
+
+.po-conv-table td.is-num {
+  text-align: right;
+  font-family: var(--po-mono);
+  white-space: nowrap;
+}
+
+.po-conv-table tbody tr:nth-child(even) td {
+  background: var(--po-paper-head);
+}
+
+/* Input koreksi di dalam kertas harus tetap terbaca di kedua tema. */
+.po-conv-body .form-control {
+  background: var(--po-paper);
+  color: var(--po-paper-ink);
+  border-color: var(--po-paper-line);
+}
+
+.po-conv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-conv-actions {
+  border-color: var(--po-dark-4);
+}
+
+.po-conv-hint {
+  font-size: 0.68rem;
+  color: var(--po-muted);
+  flex: 1 1 12rem;
+}
+
+[data-theme-version='dark'] .po-conv-hint {
+  color: var(--po-dark-muted);
+}
+
+/* --- Pemilih dua jalur "Tambah PO Baru" ---------------------------------- */
+.po-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 576px) {
+  .po-choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.po-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 1.1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.po-choice:hover {
+  border-color: var(--primary);
+  background: var(--rgba-primary-1);
+}
+
+.po-choice:focus-visible {
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 2px;
+}
+
+.po-choice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 50%;
+  background: var(--rgba-primary-1);
+  color: var(--po-primary-ink);
+  font-size: 1.15rem;
+  margin-bottom: 0.35rem;
+}
+
+.po-choice-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--po-body);
+}
+
+.po-choice-desc {
+  font-size: 0.76rem;
+  color: var(--po-muted);
+  line-height: 1.4;
+}
+
+.po-choice-hint {
+  font-size: 0.68rem;
+  color: var(--po-primary-ink);
+  margin-top: 0.25rem;
+}
+
+[data-theme-version='dark'] .po-choice {
+  border-color: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .po-choice:hover {
+  border-color: var(--primary);
+  background: rgba(160, 207, 26, 0.1);
+}
+
+[data-theme-version='dark'] .po-choice-icon {
+  background: rgba(160, 207, 26, 0.15);
+  color: var(--primary);
+}
+
+[data-theme-version='dark'] .po-choice-title {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-choice-desc {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-choice-hint {
+  color: var(--primary);
+}
+
+/* --- Catatan di dalam modal scan ----------------------------------------- */
+.po-dropzone-sm {
+  padding: 1.25rem 1rem;
+}
+
+.po-scan-note {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--rgba-primary-1);
+  font-size: 0.72rem;
+  color: var(--primary-dark);
+}
+
+[data-theme-version='dark'] .po-scan-note {
+  color: var(--primary);
+}
+
+/* --------------------------------------------------------------------------
+   12b. Footer
+
+   Template `.footer .copyright p { text-align: center }` membuat dua paragraf
+   yang seharusnya kiri-kanan jadi bertumpuk di tengah, dan tidak boleh
+   membungkus dengan rapi. Di sini dipakai flex dua sisi dengan breakpoint di
+   bawah.
+   -------------------------------------------------------------------------- */
+.footer .copyright {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  padding: 0.9rem 1.25rem;
+}
+
+.footer .copyright p {
+  text-align: left;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.po-footer-brand {
+  font-weight: 500;
+}
+
+.po-footer-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 0.35rem;
+  background: var(--primary);
+  color: var(--po-navy);
+  font-size: 0.6rem;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.po-footer-sep {
+  margin: 0 0.1rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-footer-sep {
+  color: var(--po-dark-muted);
+}
+
+.footer .copyright .po-footer-status {
+  margin-left: auto;
+}
+
+/* Footer menempel di dasar panel.
+   Template hanya memberi `.inner-body { height: 100% }`, jadi saat isi halaman
+   pendek (mis. state galat) footer menggantung tepat di bawah konten dan
+   menyisakan bidang kosong besar. Flex kolom membuat `.content-body` mengisi
+   sisa tinggi dan footer berhenti di dasar panel. */
+.inner-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.inner-body > .content-body {
+  flex: 1 0 auto;
+}
+
+.inner-body > .footer {
+  flex: 0 0 auto;
+}
+
+[data-theme-version='dark'] .footer {
+  border-top-color: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .po-footer-mark {
+  color: var(--po-navy);
+}
+
+/* --------------------------------------------------------------------------
+   13. Utilitas
+   -------------------------------------------------------------------------- */
+.po-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--po-subtle);
+}
+
+.po-empty i {
+  font-size: 2rem;
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--border);
+}
+
+[data-theme-version='dark'] .po-empty {
+  color: var(--po-dark-muted);
+}
+
+.po-loading {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--po-subtle);
+}
+
+.po-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  margin: 0 auto 0.5rem;
+  animation: poSpin 0.7s linear infinite;
+}
+
+@keyframes poSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+[data-theme-version='dark'] .po-spinner {
+  border-color: var(--po-dark-4);
+  border-top-color: var(--primary);
+}
+
+.po-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Tooltip grafik (recharts custom content) */
+.po-chart-tip {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.75rem;
+  box-shadow: 0 0.5rem 1.25rem -0.5rem rgba(17, 24, 40, 0.3);
+  color: var(--title);
+}
+
+.po-chart-tip-title {
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+}
+
+[data-theme-version='dark'] .po-chart-tip {
+  color: var(--po-dark-text);
+}
+
+/* Daftar peringkat (supplier / material) */
+.po-rank {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+}
+
+.po-rank li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.po-rank li:last-child {
+  border-bottom: 0;
+}
+
+[data-theme-version='dark'] .po-rank li {
+  border-color: var(--po-dark-4);
+}
+
+.po-rank-no {
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--rgba-primary-2);
+  color: var(--primary-dark);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+[data-theme-version='dark'] .po-rank-no {
+  color: var(--po-navy);
+  background: var(--primary);
+}
+
+.po-rank-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.po-rank-name {
+  display: block;
+  font-weight: 600;
+  color: var(--title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.po-rank-sub {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--po-subtle);
+}
+
+.po-rank-value {
+  flex: 0 0 auto;
+  font-family: var(--po-mono);
+  font-weight: 600;
+  font-size: 0.76rem;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-rank-value {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-rank-name {
+  color: var(--po-dark-text);
+}
+
+[data-theme-version='dark'] .po-rank-sub {
+  color: var(--po-dark-muted);
+}
+
+/* Baris progress mini pada daftar peringkat */
+.po-rank-bar {
+  height: 0.2rem;
+  border-radius: 999px;
+  background: var(--border);
+  margin-top: 0.2rem;
+  overflow: hidden;
+}
+
+.po-rank-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+/* Pill status PO statis (dashboard) — memakai pola `.po-seg` template */
+.po-seg-static {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 4px 15px;
+  border-radius: 0.375rem;
+  background: var(--po-surface-3);
+  color: var(--po-navy);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-theme-version='dark'] .po-seg-static {
+  background: var(--po-dark-4);
+  color: var(--po-white);
+}
+
+/* Daftar sumber data di kartu dashboard */
+.po-source-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  font-size: 0.76rem;
+}
+
+.po-source-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--border);
+  color: var(--title);
+}
+
+.po-source-list li:last-child {
+  border-bottom: 0;
+}
+
+.po-source-list li span {
+  margin-left: auto;
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+[data-theme-version='dark'] .po-source-list li {
+  border-color: var(--po-dark-4);
+  color: var(--po-dark-text);
+}
+
+/* Kartu kurs di dashboard */
+.po-kurs-card-value {
+  font-family: var(--po-mono);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--title);
+  margin: 0;
+}
+
+[data-theme-version='dark'] .po-kurs-card-value {
+  color: var(--po-dark-text-2);
+}
+
+.po-kurs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-size: 0.72rem;
+  color: var(--po-subtle);
+  margin-top: 0.35rem;
+}
+
+[data-theme-version='dark'] .po-kurs-meta {
+  color: var(--po-dark-muted);
+}
+
+/* --------------------------------------------------------------------------
+   15. Dashboard: ringkasan hari ini, berita, kalender libur
+
+   Halaman ini menjawab "apa yang perlu saya ketahui hari ini sebelum
+   memesan", bukan "bagaimana PO saya berjalan" (itu halaman Sheet PO 2026).
+   -------------------------------------------------------------------------- */
+
+/* --- Ringkasan hari ini --- */
+.po-brief {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--po-surface);
+}
+
+[data-theme-version='dark'] .po-brief {
+  background: var(--po-dark-2);
+  border-color: var(--po-dark-4);
+}
+
+.po-brief-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.po-brief-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-brief-eyebrow {
+  color: var(--po-dark-muted);
+}
+
+.po-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  flex: 1 1 auto;
+}
+
+.po-brief-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding-right: 0.75rem;
+  border-right: 1px solid var(--border);
+}
+
+.po-brief-cell:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+[data-theme-version='dark'] .po-brief-cell {
+  border-right-color: var(--po-dark-4);
+}
+
+.po-brief-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-brief-label {
+  color: var(--po-dark-muted);
+}
+
+.po-brief-value {
+  font-size: 1.42rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-brief-value {
+  color: var(--po-dark-text-2);
+}
+
+.po-brief-note {
+  font-size: 0.66rem;
+  line-height: 1.3;
+  color: var(--po-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme-version='dark'] .po-brief-note {
+  color: var(--po-dark-muted);
+}
+
+.po-brief-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.4rem;
+  background: var(--po-warning-soft);
+  color: var(--po-warning-ink);
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+[data-theme-version='dark'] .po-brief-alert {
+  background: var(--po-warning-soft-dark);
+  color: var(--po-warning-ink-dark);
+}
+
+.po-brief-foot {
+  margin-top: 0.75rem;
+  font-size: 0.7rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-brief-foot {
+  color: var(--po-dark-muted);
+}
+
+.po-link {
+  color: var(--po-primary-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+[data-theme-version='dark'] .po-link {
+  color: var(--primary);
+}
+
+/* --- Berita keuangan --- */
+/* Template membuat `.card` flex-column; tanpa `flex: 0 0 auto` judul kartu
+   ikut menyusut ketika daftar berita lebih tinggi dari kolom tetangganya,
+   dan subjudulnya terpotong garis header. */
+.po-news-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.po-news-card > .card-header {
+  flex: 0 0 auto;
+}
+
+.po-news-card > .card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.po-news-card .card-header {
+  align-items: flex-start;
+}
+
+/* --- Berita keuangan: carousel -------------------------------------------
+   Satu berita utama (foto + judul) dan strip thumbnail sebagai navigasi
+   sekaligus indikator posisi. Struktur ini menggantikan daftar vertikal
+   enam baris yang membuat kartu setinggi kolom tetangganya padahal hanya
+   dua judul yang benar-benar terbaca.
+
+   Judul SELALU berada di bawah foto, tidak pernah ditumpuk di atasnya:
+   gambar berasal dari situs lain dengan kecerahan yang tidak bisa
+   dikendalikan, sehingga teks di atas foto tidak dapat dijamin terbaca.
+   -------------------------------------------------------------------------- */
+
+.po-carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* Panggung: pembungkus relatif supaya tombol panah bisa menempel di tepi
+   foto tanpa ikut menggeser tata letak. */
+.po-stage {
+  position: relative;
+}
+
+/* --- Hero: foto kiri, judul kanan ---------------------------------------
+   Sebelumnya hero berupa satu kolom: foto selebar kartu (~596px) dengan
+   tinggi dipatok 105px. Rasionya jadi 5,7:1 sementara gambar feed 16:9,
+   sehingga `object-fit: cover` memangkas sekitar 69% tinggi — inilah yang
+   membuat gambar terlihat terpotong.
+
+   Memperkecil tinggi tidak bisa memperbaiki ini selama lebarnya selebar
+   kartu. Jadi foto dipindah ke samping: ia mengisi kolom kiri ~11rem, dan
+   tingginya diturunkan dari `aspect-ratio: 16 / 9` (≈ 6.2rem). Dengan
+   rasio wadah = rasio sumber, `cover` tidak memangkas apa pun. Kartu juga
+   jadi lebih pendek karena judul mengisi ruang di sebelah foto, bukan di
+   bawahnya.
+
+   `align-items: center` dipakai agar judul duduk di tengah foto, bukan
+   menempel di atasnya, ketika judulnya hanya satu baris. */
+.po-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 0.5rem;
+}
+
+.po-hero:focus-visible {
+  outline: 2px solid var(--po-primary-ink);
+  outline-offset: 3px;
+}
+
+[data-theme-version='dark'] .po-hero:focus-visible {
+  outline-color: var(--primary);
+}
+
+/* Lebar tetap, tinggi dari rasio 16:9. `flex: 0 0 auto` menahan kolom ini
+   agar tidak menyusut ketika judul di kanan panjang. */
+.po-hero-media {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: var(--po-hero-w);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: var(--po-surface-2);
+}
+
+.po-hero-media img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Ikon cadangan hanya terlihat saat <img> disembunyikan karena gagal muat.
+   Ia berada di bawah gambar (z-index lebih rendah) sehingga tidak pernah
+   menutupi foto yang berhasil dimuat. */
+.po-hero-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  color: var(--po-subtle);
+}
+
+.po-hero-fallback.is-cnbc {
+  color: var(--po-info-deep);
+}
+
+.po-hero-fallback.is-detik {
+  color: var(--po-olive);
+}
+
+[data-theme-version='dark'] .po-hero-media {
+  background: var(--po-dark-3);
+}
+
+[data-theme-version='dark'] .po-hero-fallback.is-cnbc {
+  color: var(--po-info-light);
+}
+
+[data-theme-version='dark'] .po-hero-fallback.is-detik {
+  color: var(--primary);
+}
+
+/* Kolom judul. `min-width: 0` penting: tanpa itu flex item menolak menyusut
+   dan judul panjang akan mendorong foto keluar kartu alih-alih terpotong
+   rapi oleh `-webkit-line-clamp`.
+   `padding-top: 0` karena judul kini di samping foto, bukan di bawahnya. */
+.po-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.po-hero-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--po-ink);
+}
+
+.po-hero:hover .po-hero-title,
+.po-hero:focus-visible .po-hero-title {
+  color: var(--po-primary-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+[data-theme-version='dark'] .po-hero-title {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-hero:hover .po-hero-title,
+[data-theme-version='dark'] .po-hero:focus-visible .po-hero-title {
+  color: var(--primary);
+}
+
+/* Pembungkus tombol panah: hanya selebar FOTO (bukan selebar kartu), jadi
+   `top: 50%` dan tepi kiri/kanan selalu jatuh di tengah/pinggir gambar.
+   Sebelumnya lebarnya mengikuti foto selebar kartu; begitu foto dipindah ke
+   kolom kiri, tombol kanan akan melayang di atas judul bila `right: 0`
+   dipertahankan. `pointer-events: none` membuat area kosong meneruskan klik
+   ke tautan berita di bawahnya. */
+.po-stage-navwrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--po-hero-w);
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+}
+
+/* Tombol panah di tepi foto. Latar semi-gelap netral dipakai agar tombol
+   tetap terlihat di atas foto terang maupun gelap. */
+.po-stage-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2; /* harus di atas <img> foto yang memakai z-index: 1 */
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--po-stage-nav-bg);
+  color: var(--po-white);
+  font-size: 0.85rem;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.po-stage-nav:hover,
+.po-stage-nav:focus-visible {
+  opacity: 1;
+  background: var(--po-stage-nav-bg-hover);
+}
+
+.po-stage-nav:focus-visible {
+  outline: 2px solid var(--po-white);
+  outline-offset: 2px;
+}
+
+.po-stage-nav.is-prev {
+  left: 0.5rem;
+}
+
+.po-stage-nav.is-next {
+  right: 0.5rem;
+}
+
+/* --- Strip thumbnail ------------------------------------------------------ */
+.po-strip-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.po-thumb-strip {
+  display: flex;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.15rem 0 0.35rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  /* Scrollbar disembunyikan: strip ini adalah navigasi, bukan area yang
+     perlu digulir manual. Di desktop keenam thumbnail muat sekaligus, jadi
+     scrollbar hanya menyisakan garis abu di tepi kanan; di layar sempit
+     geseran tetap bisa dilakukan lewat sentuhan maupun tombol panah.
+     Penanda posisi tetap jelas dari thumbnail aktif + penghitung "3 / 6". */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.po-thumb-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.po-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 4.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  cursor: pointer;
+  scroll-snap-align: center;
+  /* Cincin aktif digambar dengan outline, bukan border: border akan
+     mengubah ukuran thumbnail dan membuat strip bergeser saat berpindah. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.15s ease, opacity 0.15s ease;
+  opacity: 0.72;
+}
+
+.po-thumb:hover {
+  opacity: 1;
+}
+
+.po-thumb.is-active {
+  outline-color: var(--po-primary-ink);
+  opacity: 1;
+}
+
+[data-theme-version='dark'] .po-thumb.is-active {
+  outline-color: var(--primary);
+}
+
+.po-thumb:focus-visible {
+  outline-color: var(--po-primary-ink);
+  opacity: 1;
+}
+
+[data-theme-version='dark'] .po-thumb:focus-visible {
+  outline-color: var(--primary);
+}
+
+/* Thumbnail juga 16:9 agar pratinjau menampilkan potongan yang sama dengan
+   foto besar — bukan komposisi berbeda yang membingungkan. */
+.po-thumb-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: var(--po-surface-2);
+}
+
+.po-thumb-media img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.po-thumb-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-thumb-media {
+  background: var(--po-dark-3);
+}
+
+[data-theme-version='dark'] .po-thumb-fallback {
+  color: var(--po-dark-muted);
+}
+
+/* Label sumber di bawah thumbnail berguna saat beberapa gambar gagal dan
+   semua kotak tampak sama. */
+.po-thumb-source {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--po-subtle);
+}
+
+.po-thumb.is-active .po-thumb-source {
+  color: var(--po-primary-ink);
+}
+
+[data-theme-version='dark'] .po-thumb-source {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-thumb.is-active .po-thumb-source {
+  color: var(--primary);
+}
+
+/* Penghitung "3 / 6". Angkanya tabular agar lebarnya tidak berubah saat
+   digit bertambah — kalau berubah, strip ikut bergeser. */
+.po-carousel-count {
+  flex: 0 0 auto;
+  font-family: var(--po-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--po-subtle);
+}
+
+/* Bilah progres putar-otomatis.
+   Tipis dan netral: ini penanda waktu, bukan elemen yang perlu dilihat.
+   `overflow: hidden` menahan isian yang melebar; isian memakai `scaleX`
+   supaya dianimasikan di compositor (bukan `width`, yang memicu layout
+   setiap frame). */
+.po-autoplay-bar {
+  height: 2px;
+  margin-top: 0.15rem;
+  border-radius: 999px;
+  background: var(--po-surface-3);
+  overflow: hidden;
+}
+
+[data-theme-version='dark'] .po-autoplay-bar {
+  background: var(--po-dark-4);
+}
+
+.po-autoplay-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--po-primary-ink);
+  transform-origin: left center;
+  transform: scaleX(0);
+  /* Nama animasi dipasang dari JSX supaya jeda benar-benar menghentikan dan
+     memulai ulang bilah; lihat catatan di `NewsFeed.jsx`. Durasi dan
+     pengaturan waktunya tetap di sini agar angka ajaib tidak tersebar. */
+  animation-duration: var(--po-autoplay-ms);
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+[data-theme-version='dark'] .po-autoplay-fill {
+  background: var(--primary);
+}
+
+@keyframes poAutoplayFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Tombol jeda/putar. Saat menyala, ikonnya diberi latar tipis agar status
+   "sedang berjalan" terbaca tanpa harus menebak dari ikon pause/play. */
+.po-autoplay-btn.is-on {
+  background: var(--rgba-primary-1);
+  color: var(--po-primary-ink);
+}
+
+[data-theme-version='dark'] .po-autoplay-btn.is-on {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--primary);
+}
+
+[data-theme-version='dark'] .po-carousel-count {
+  color: var(--po-dark-muted);
+}
+
+/* Kerangka muat carousel: mengikuti bentuk akhir (foto 16:9 di kiri +
+   kolom judul di kanan + strip) supaya tidak ada lompatan tata letak saat
+   data tiba. Ukurannya sama dengan hero sebenarnya, hanya tanpa gambar. */
+.po-hero-skeleton {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--po-hero-w);
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+}
+
+.po-thumb-skeleton {
+  flex: 0 0 auto;
+  width: 4.4rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.4rem;
+}
+
+/* Di layar di bawah 1200px kartu berita menjadi satu kolom penuh selebar
+   375–992px. Foto 12.5rem yang diletakkan di samping judul hanya menyisakan
+   ~98px untuk teks pada 375px — judul tiga baris pun terpotong `line-clamp`.
+   Karena itu hero kembali BERTUMPUK: foto di atas (selebar kartu, tinggi
+   tetap dari `aspect-ratio: 16 / 9` sehingga tetap utuh, tidak dipangkas),
+   judul di bawahnya.
+
+   Yang penting: lebarnya tetap diturunkan dari rasio, bukan tinggi yang
+   dipatok. Versi lama mematok tinggi 105px pada foto selebar kartu — di
+   sanalah gambar terpotong. */
+@media (max-width: 1199px) {
+  .po-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  /* Foto di sini bisa melebar sampai selebar kartu (611px pada viewport
+     992px) — terlalu besar untuk sebuah pratinjau, dan justru memperburuk
+     gambar berita yang kualitasnya rendah. Lebarnya dibatasi; tingginya
+     tetap dari rasio 16:9 sehingga tidak ada pemangkasan. */
+  .po-hero-media,
+  .po-hero-skeleton {
+    width: 100%;
+    max-width: 18rem;
+  }
+
+  .po-hero-title {
+    -webkit-line-clamp: 2;
+    font-size: 0.9rem;
+  }
+
+  /* Panah mengikuti lebar foto yang dibatasi, bukan selebar kartu. */
+  .po-stage-navwrap {
+    width: 100%;
+    max-width: 18rem;
+  }
+}
+
+/* Layar sangat sempit: foto 16:9 selebar kartu jadi rendah (~175px). Sudut
+   diperkecil sedikit agar tidak terasa seperti kartu di dalam kartu. */
+@media (max-width: 575px) {
+  .po-hero-skeleton,
+  .po-hero-media {
+    border-radius: 0.45rem;
+  }
+}
+
+.po-news-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.66rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-news-meta {
+  color: var(--po-dark-muted);
+}
+
+.po-news-source {
+  font-weight: 700;
+}
+
+.po-news-source.is-cnbc {
+  color: var(--po-info-deep);
+}
+
+.po-news-source.is-detik {
+  color: var(--po-olive);
+}
+
+[data-theme-version='dark'] .po-news-source.is-cnbc {
+  color: var(--po-info-light);
+}
+
+[data-theme-version='dark'] .po-news-source.is-detik {
+  color: var(--primary);
+}
+
+.po-news-stale {
+  color: var(--po-warning-deep);
+}
+
+[data-theme-version='dark'] .po-news-stale {
+  color: var(--po-warning);
+}
+
+.po-news-error {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--po-surface);
+  font-size: 0.75rem;
+  color: var(--po-body);
+}
+
+[data-theme-version='dark'] .po-news-error {
+  background: var(--po-dark-3);
+  color: var(--po-dark-text);
+}
+
+.po-news-error > .bi {
+  font-size: 1.1rem;
+  color: var(--po-subtle);
+}
+
+.po-news-footnote {
+  margin-top: 0.6rem;
+  font-size: 0.66rem;
+  color: var(--po-warning-deep);
+}
+
+[data-theme-version='dark'] .po-news-footnote {
+  color: var(--po-warning);
+}
+
+/* Kerangka muat: bentuknya meniru daftar akhir agar tidak ada lompatan. */
+.po-skeleton {
+  display: block;
+  border-radius: 0.35rem;
+  background: var(--po-surface-3);
+  position: relative;
+  overflow: hidden;
+}
+
+.po-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--po-skeleton-sheen), transparent);
+  animation: poShimmer 1.4s ease-in-out infinite;
+}
+
+.po-skeleton-line {
+  height: 0.7rem;
+  margin-bottom: 0.4rem;
+  width: 100%;
+}
+
+.po-skeleton-line.is-short {
+  width: 55%;
+}
+
+[data-theme-version='dark'] .po-skeleton {
+  background: var(--po-dark-4);
+}
+
+@keyframes poShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* --- Kalender libur --- */
+.po-holiday {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+}
+
+.po-holiday-main {
+  min-width: 0;
+}
+
+.po-holiday-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+/* Kartu kalender memakai satu kolom di bawah 1200px. Mulai 1200px grid 7
+   kolomnya cukup lebar untuk berbagi baris dengan agenda di kanan. */
+@media (min-width: 1200px) {
+  .po-holiday {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+
+  .po-holiday-side {
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--border);
+  }
+
+  [data-theme-version='dark'] .po-holiday-side {
+    border-left-color: var(--po-dark-4);
+  }
+
+  .po-cal-cell {
+    min-height: 4.1rem;
+  }
+
+  /* Kolom agenda (libur berikutnya + agenda + libur panjang) lebih tinggi
+     daripada 5–6 baris kalender, sehingga bagian bawah kolom kiri
+     menganggur. Regangkan baris kalender mengisi sisa tinggi kartu agar
+     kedua kolom rata bawah. `minmax(3.6rem, 1fr)` menjaga sel tetap
+     terbaca saat bulan berisi 6 baris. */
+  .po-holiday-main {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .po-holiday-main > .po-cal {
+    flex: 1 1 auto;
+    /* Baris pertama = nama hari, tingginya dikunci. Baris minggu membagi
+       sisa tinggi secara merata sehingga kolom kiri rata bawah dengan
+       agenda di kanan. */
+    grid-template-rows: 1.35rem;
+    grid-auto-rows: minmax(3.6rem, 1fr);
+  }
+
+  .po-holiday-main > .po-cal-legend {
+    flex: 0 0 auto;
+  }
+
+  /* Daftar libur panjang setahun bisa 9 baris; batasi tingginya supaya
+     kolom kanan tidak menarik kartu jadi terlalu tinggi. */
+  .po-long-list {
+    max-height: 11.5rem;
+    overflow-y: auto;
+    padding-right: 0.35rem;
+  }
+}
+
+.po-year-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+}
+
+[data-theme-version='dark'] .po-year-switch {
+  border-color: var(--po-dark-4);
+}
+
+.po-year-switch strong {
+  font-size: 0.82rem;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-year-switch strong {
+  color: var(--po-dark-text-2);
+}
+
+.po-cal-cell.is-weekend:not(.has-nasional):not(.has-cuti) .po-cal-day {
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-cal-cell.is-weekend:not(.has-nasional):not(.has-cuti) .po-cal-day {
+  color: var(--po-dark-muted);
+}
+
+/* Tanggal yang punya keterangan diberi latar berbeda per jenis. */
+.po-cal-cell.has-nasional {
+  border-color: var(--po-holiday-border);
+  background: var(--po-holiday-bg);
+}
+
+.po-cal-cell.has-cuti {
+  border-color: var(--po-cutitogether-border);
+  background: var(--po-cutitogether-bg);
+}
+
+.po-cal-cell.has-peringatan {
+  border-color: var(--po-event-border);
+}
+
+.po-cal-cell.has-nasional .po-cal-day,
+.po-cal-cell.has-cuti .po-cal-day {
+  font-weight: 700;
+  color: var(--po-navy);
+}
+
+/* Di mode gelap latar sel menjadi #3a2323 / #3a3320, sehingga tinta navy
+   (--po-navy) hanya ~1.5:1. Angka tanggal ikut memakai tinta jenisnya. */
+[data-theme-version='dark'] .po-cal-cell.has-nasional .po-cal-day {
+  color: var(--po-holiday-ink);
+}
+
+[data-theme-version='dark'] .po-cal-cell.has-cuti .po-cal-day {
+  color: var(--po-cutitogether-ink);
+}
+
+[data-theme-version='dark'] .po-cal-cell.has-peringatan .po-cal-day {
+  color: var(--po-event-ink);
+}
+
+/* Nama hari libur singkat di dalam sel bulan yang lebar. Tanpa ini kotak
+   tanggal hanya berisi angka dan titik, dan pengguna harus menebak. */
+.po-cal-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 0.15rem;
+  padding-right: 0.5rem;
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--po-ink);
+  text-align: left;
+}
+
+[data-theme-version='dark'] .po-cal-label {
+  color: var(--po-dark-text);
+}
+
+/* Sel bertulisan butuh ruang: angka + sampai dua baris label. */
+.po-cal-cell.has-nasional,
+.po-cal-cell.has-cuti,
+.po-cal-cell.has-peringatan {
+  min-height: 3.4rem;
+}
+
+.po-cal-cell.has-nasional .po-cal-label {
+  color: var(--po-holiday-ink);
+}
+
+.po-cal-cell.has-cuti .po-cal-label {
+  color: var(--po-cutitogether-ink);
+}
+
+.po-cal-cell.has-peringatan .po-cal-label {
+  color: var(--po-event-ink);
+}
+
+.po-cal-mark {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.2rem;
+  display: flex;
+  gap: 0.15rem;
+}
+
+/* Penanda jenis: bentuk berbeda, bukan hanya warna, supaya tetap terbaca
+   oleh pengguna dengan buta warna. */
+.po-cal-flag {
+  display: inline-block;
+  width: 0.34rem;
+  height: 0.34rem;
+  flex: 0 0 auto;
+  background: var(--po-subtle);
+}
+
+.po-cal-flag.is-nasional {
+  background: var(--po-holiday-flag);
+  border-radius: 50%;
+}
+
+.po-cal-flag.is-cuti {
+  background: var(--po-cutitogether-flag);
+  border-radius: 0.1rem;
+}
+
+.po-cal-flag.is-peringatan {
+  background: var(--po-event-flag);
+  border-radius: 50%;
+  transform: rotate(45deg);
+}
+
+.po-cal-agenda-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-cal-agenda-title {
+  color: var(--po-dark-muted);
+}
+
+.po-holiday-next {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.55rem;
+  background: var(--po-surface);
+}
+
+[data-theme-version='dark'] .po-holiday-next {
+  background: var(--po-dark-3);
+}
+
+.po-holiday-next-count {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--po-primary-ink);
+}
+
+[data-theme-version='dark'] .po-holiday-next-count {
+  color: var(--primary);
+}
+
+.po-holiday-next-label {
+  display: block;
+  font-size: 0.64rem;
+  color: var(--po-subtle);
+}
+
+.po-holiday-next-name {
+  display: block;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--po-ink);
+}
+
+.po-holiday-next-date {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-holiday-next-label,
+[data-theme-version='dark'] .po-holiday-next-date {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-holiday-next-name {
+  color: var(--po-dark-text-2);
+}
+
+.po-holiday-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 13rem;
+  overflow-y: auto;
+}
+
+.po-holiday-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-holiday-list > li + li {
+  border-top-color: var(--po-dark-4);
+}
+
+.po-holiday-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.4rem 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.po-holiday-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.po-holiday-list > li.is-active .po-holiday-row {
+  background: var(--rgba-primary-1);
+}
+
+.po-holiday-date {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--po-ink);
+}
+
+.po-holiday-date small {
+  font-size: 0.55rem;
+  font-weight: 600;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-holiday-date {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-holiday-date small {
+  color: var(--po-dark-muted);
+}
+
+.po-holiday-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.po-holiday-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--po-body);
+}
+
+[data-theme-version='dark'] .po-holiday-entry {
+  color: var(--po-dark-text);
+}
+
+.po-holiday-entry > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.po-holiday-tag {
+  flex: 0 0 auto;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 0.08rem 0.28rem;
+  border-radius: 0.2rem;
+}
+
+.po-holiday-tag.is-nasional {
+  background: var(--po-holiday-bg);
+  color: var(--po-holiday-ink);
+}
+
+.po-holiday-tag.is-cuti {
+  background: var(--po-cutitogether-bg);
+  color: var(--po-cutitogether-ink);
+}
+
+.po-holiday-tag.is-peringatan {
+  background: var(--po-event-bg);
+  color: var(--po-event-ink);
+}
+
+.po-long-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.po-long-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.35rem 0;
+}
+
+.po-long-list > li + li {
+  border-top: 1px dashed var(--border);
+}
+
+[data-theme-version='dark'] .po-long-list > li + li {
+  border-top-color: var(--po-dark-4);
+}
+
+.po-long-days {
+  flex: 0 0 auto;
+  min-width: 1.9rem;
+  text-align: center;
+  padding: 0.1rem 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--rgba-primary-2);
+  color: var(--po-primary-ink);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+[data-theme-version='dark'] .po-long-days {
+  background: var(--primary);
+  color: var(--po-navy);
+}
+
+.po-long-range {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--po-ink);
+}
+
+.po-long-label {
+  display: block;
+  font-size: 0.66rem;
+  line-height: 1.35;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-long-range {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-long-label {
+  color: var(--po-dark-muted);
+}
+
+/* --- Ringkasan transaksi di halaman Sheet PO 2026 --- */
+.po-summary-head {
+  align-items: center;
+}
+
+.po-summary-body {
+  display: block;
+}
+
+.po-summary-body.is-collapsed {
+  display: none;
+}
+
+.po-source-card .po-source-footnote {
+  margin-top: 0.5rem;
+  font-size: 0.64rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-source-card .po-source-footnote {
+  color: var(--po-dark-muted);
+}
+
+.po-kurs-delta {
+  font-family: var(--po-mono);
+  font-weight: 600;
+}
+
+.po-kurs-delta.is-up {
+  color: var(--po-bad);
+}
+
+.po-kurs-delta.is-down {
+  color: var(--po-good);
+}
+
+/* Di atas permukaan gelap, oranye (#c2410c) hanya ~2.7:1; pakai varian
+   terangnya agar tetap terbaca. Aturan ini tidak menyentuh kartu pastel. */
+[data-theme-version='dark'] .po-kurs-delta.is-up {
+  color: var(--po-bad-light);
+}
+
+[data-theme-version='dark'] .po-kurs-delta.is-down {
+  color: var(--po-good-light);
+}
+
+/* Teks sekunder (footer, metadata sync header) memakai gray terlalu muda di
+   atas permukaan terang (kontras 2.6–2.9:1). Dikunci ke abu yang lebih gelap;
+   tetap memakai token, bukan hex langsung.
+   Selektornya harus menyertakan `.footer .copyright` karena template mengatur
+   warna paragraf footer secara eksplisit (bobot 0,2,1). */
+.po-header-sync,
+.footer .copyright p.po-footer-brand,
+.footer .copyright p.po-footer-status {
+  color: var(--po-muted);
+}
+
+[data-theme-version='dark'] .footer .copyright p.po-footer-brand,
+[data-theme-version='dark'] .footer .copyright p.po-footer-status {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-header-sync {
+  color: var(--po-dark-muted);
+}
+
+.po-kurs-spark {
+  height: 3.2rem;
+  margin-top: 0.5rem;
+}
+
+/* --------------------------------------------------------------------------
+   15b. Jam digital
+
+   Dua ukuran dari satu sumber waktu (`lib/clock.js`): chip kecil di header
+   semua halaman, dan kartu besar di dashboard. Detik tidak ditampilkan —
+   hanya titik dua yang berkedip sekali per detik sebagai penanda jam
+   berjalan. Fase kedipan berasal dari nilai `is-dim` (dihitung dari detik
+   epoch), bukan animasi CSS, sehingga kedua jam berkedip serempak dan tetap
+   selaras dengan jam dinding.
+
+   Latar navy + angka lime dipakai di KEDUA tema. Ini bukan pilihan estetika
+   saja: lime di atas putih hanya 1.84:1 sehingga tidak terbaca, sedangkan di
+   atas navy 9.65:1. Dengan latar tetap, jam juga terlihat sama di mode terang
+   dan gelap sehingga tidak perlu didefinisikan ulang.
+
+   Angka memakai `--po-mono` dan `tabular-nums`: tanpa lebar digit tetap,
+   "1" pada 14:11 lebih sempit dari "0" sehingga jam bergeser sedikit setiap
+   pergantian menit.
+   -------------------------------------------------------------------------- */
+
+.po-clock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.375rem;
+  background: var(--po-clock-bg);
+  border: 1px solid var(--po-clock-bg);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.po-clock-chip-icon {
+  font-size: 0.8rem;
+  color: var(--po-clock-tz);
+}
+
+.po-clock-digits {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+  font-family: var(--po-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
+  /* Tanpa `letter-spacing` dan tanpa `gap`: font monospace sudah memberi
+     lebar sama pada setiap digit, dan menambah jarak membuat titik dua
+     terbaca sebagai pemisah ("13 : 29") alih-alih bagian dari jam. */
+  letter-spacing: 0;
+}
+
+.po-clock-chip-time {
+  color: var(--po-clock-ink);
+}
+
+/* Titik dua diredupkan lewat WARNA, bukan `opacity`.
+   Dengan `opacity: 0.25` kontrasnya tinggal 2.12:1 — gagal ambang 3:1 untuk
+   teks besar sekalipun. Token --po-clock-dim sudah terukur 5.60:1 di atas
+   latar navy. Perubahan dari 9.65:1 ke 5.60:1 tetap terlihat jelas sebagai
+   kedipan, jadi tidak perlu mengorbankan keterbacaan untuk efek visual.
+
+   `margin` negatif dipakai karena JetBrains Mono memberi setiap glyph lebar
+   sama (0.6em), sementara tinta ":" hanya sebagian kecil di tengahnya.
+   Tanpa koreksi ini jam terbaca "13 : 29". Nilainya dalam `em` supaya ikut
+   menyesuaikan di chip header maupun angka besar. */
+.po-clock-colon {
+  margin: 0 -0.15em;
+  transition: color 0.18s ease;
+}
+
+.po-clock-colon.is-dim {
+  color: var(--po-clock-dim);
+}
+
+/* --- Kartu jam dashboard -------------------------------------------------- */
+.po-clock-card {
+  background: var(--po-clock-bg);
+  border-radius: inherit;
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+}
+
+.po-clock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.15rem;
+}
+
+.po-clock-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--po-clock-label);
+}
+
+.po-clock-tz {
+  font-family: var(--po-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--po-clock-tz);
+}
+
+.po-clock-time {
+  display: block;
+  color: var(--po-clock-ink);
+}
+
+.po-clock-time-digits {
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.po-clock-date {
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--po-clock-date);
+}
+
+/* Reduce motion — blok ini berada setelah semua animasi lain di berkas ini,
+   jadi `animation: none` menang lewat urutan tanpa perlu prioritas paksa.
+   Animasi yang dimatikan hanya milik app ini, bukan animasi template.
+
+   Bilah progres carousel ikut dimatikan. Putar-otomatisnya sendiri juga
+   berhenti di sisi JS saat `prefers-reduced-motion` aktif, tetapi bilah
+   tanpa gerakan hanya terlihat seperti garis kosong — jadi lebih baik
+   wilayahnya tidak ditampilkan sama sekali. */
+@media (prefers-reduced-motion: reduce) {
+  .po-sync-dot,
+  .po-scan-line,
+  .po-wave span,
+  .po-spinner {
+    animation: none;
+  }
+
+  .po-autoplay-bar {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   14. Responsif
+
+   Di bawah 1200px template menyusutkan sidebar jadi 70px (mini/overlay).
+   Brand text tidak muat di lebar itu — preview W3Admin hanya menampilkan
+   logo. Hal yang sama berlaku untuk `header-left`: judul halaman + subjudul
+   tidak cukup ruang bersama hamburger dan aksi kanan, jadi disederhanakan.
+   -------------------------------------------------------------------------- */
+[data-sidebar-style='overlay'] .po-brand-text,
+[data-sidebar-style='mini'] .po-brand-text,
+[data-sidebar-style='icon-hover'] .po-brand-text,
+[data-sidebar-style='compact'] .po-brand-text {
+  display: none;
+}
+
+@media (max-width: 1199px) {
+  .po-header-sub {
+    display: none;
+  }
+
+  .po-header-title {
+    font-size: 0.95rem;
+  }
+
+  /* `.po-header-left` harus boleh menyusut, kalau tidak judul mendorong
+     tombol aksi keluar dari panel header */
+  .po-header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .header-right {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Di ponsel judul halaman sudah tampil sebagai `.head-title` di konten,
+     jadi header cukup berisi aksi — sama seperti preview W3Admin. Aksi
+     didorong ke kanan supaya tidak menumpuk di sebelah hamburger. */
+  .po-header-left {
+    display: none;
+  }
+  .header .navbar,
+  .header .navbar-collapse {
+    width: 100%;
+  }
+
+  .header-right {
+    margin-left: auto;
+  }
+
+  .po-kurs {
+    display: none;
+  }
+
+  .po-sheet-scroll {
+    max-height: calc(100dvh - 18rem);
+  }
+
+  .po-toolbar {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .po-toolbar .po-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .po-seg button {
+    padding: 0.32rem 0.5rem;
+    font-size: 0.7rem;
+  }
+
+  .po-cal-cell {
+    min-height: 2rem;
+  }
+
+  /* Di ponsel sel selebar ~40px tidak cukup untuk nama hari; label akan
+     terpotong jadi "Kela hir…". Cukup tampilkan penanda jenisnya, dan nama
+     lengkapnya tetap ada di agenda di bawah kalender. */
+  .po-cal-label {
+    display: none;
+  }
+
+  .po-cal-cell.has-nasional,
+  .po-cal-cell.has-cuti,
+  .po-cal-cell.has-peringatan {
+    min-height: 2rem;
+  }
+
+  .po-cal-mark {
+    position: static;
+    margin-top: 0.2rem;
+  }
+
+  /* Header kartu berita: judul + filter tidak muat sebaris di ponsel. */
+  .po-news-card .card-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .po-news-card .po-card-action {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* Catatan panjang boleh membungkus di layar sempit — dipotong elipsis
+     membuat informasi penting hilang. */
+  .po-stat-note,
+  .po-card-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media (max-width: 575px) {
+  .po-stat-value {
+    font-size: 1.25rem;
+  }
+
+  .po-kv {
+    grid-template-columns: 6rem 1fr;
+    font-size: 0.74rem;
+  }
+
+  /* Toolbar ponsel: tiap kontrol dapat satu baris penuh supaya tidak ada
+     pill status yang pecah separuh dan select yang menggantung. */
+  .po-toolbar {
+    gap: 0.5rem;
+  }
+
+  .po-toolbar .po-search {
+    order: 1;
+  }
+
+  .po-toolbar .po-seg {
+    order: 2;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 0.1rem;
+  }
+
+  .po-toolbar .po-seg::-webkit-scrollbar {
+    display: none;
+  }
+
+  .po-toolbar .po-seg button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .po-toolbar-actions {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .po-toolbar .po-page-size {
+    flex: 1 1 auto;
+  }
+
+  .po-toolbar-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  /* Header ringkasan: judul + tombol lipat tidak muat sebaris. Beri judul
+     satu baris penuh, tombol di bawahnya selebar kartu. */
+  .po-summary-head {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .po-summary-head .po-card-action,
+  .po-summary-head .po-card-action .btn {
+    width: 100%;
+  }
+}

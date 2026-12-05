@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111828" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="description" content="Dashboard Purchasing — PO 2026, Smart OCR, dan ringkasan transaksi" />
+    <title>Dashboard PO — Purchasing</title>
+
+    <link rel="shortcut icon" type="image/png" href="/assets/images/favicon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!--
+      stylesheet W3Admin (Bootstrap 5 sudah dikompilasi di dalamnya).
+      JANGAN tambahkan bootstrap/dist/css/bootstrap.min.css — akan bentrok.
+      app.css di-import dari src/main.jsx dan dimuat setelah berkas ini.
+    -->
+    <link href="/assets/css/style.css" rel="stylesheet" />
+    <link href="/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  </head>
+  <body
+    data-theme-version="light"
+    data-layout="vertical"
+    data-sidebar-style="full"
+    data-sidebar-position="fixed"
+    data-header-position="fixed"
+    data-container="wide"
+    data-typography="DM Sans"
+    data-primary="color_2"
+    data-secondary="color_1"
+    data-nav-headerbg="color_1"
+    data-headerbg="color_1"
+    data-sidebarbg="color_13"
+  >
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

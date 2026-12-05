@@ -1,0 +1,180 @@
+/* ==========================================================================
+   tokens.css — satu-satunya tempat nilai warna mentah boleh ditulis.
+
+   Warna template W3Admin (--primary, --secondary, --title, --border …)
+   berasal dari stylesheet template; berkas ini hanya menampung tambahan
+   semantik yang dibutuhkan `app.css` supaya tidak ada hex yang tersebar di
+   komponen. Semua nama di sini dipakai lewat `var(--po-*)`.
+   ========================================================================== */
+
+:root {
+  /* Netral terang */
+  --po-white: #ffffff;
+  --po-navy: #111828;
+  --po-ink: #1a1a1a;
+  --po-body: #333333;
+  --po-body-soft: #555555;
+  --po-muted: #5f5f5f;
+  --po-muted-soft: #646464;
+  --po-subtle: #646464;
+  --po-subtle-2: #696969;
+  --po-faint: #a2a2a2;
+  --po-faint-2: #b5b5b5;
+  --po-line: #b0b0b6;
+
+  /* Permukaan */
+  --po-surface: #f4f4f5;
+  --po-surface-2: #ececee;
+  --po-surface-3: #e6e6e6;
+
+  /* Netral gelap (mode gelap) */
+  --po-dark-1: #1e1e1e;
+  --po-dark-2: #2c2c2c;
+  --po-dark-3: #333333;
+  --po-dark-4: #444444;
+  --po-dark-text: #dddddd;
+  --po-dark-text-2: #f1f1f1;
+  --po-dark-muted: #9a9ea8;
+
+  /* Aksen status */
+  --po-good: #1f9d55;
+  --po-good-light: #4ade80;
+  --po-bad: #c2410c;
+  --po-bad-light: #fb923c;
+
+  --po-danger: #e95656;
+  --po-danger-deep: #c94b4b;
+  --po-danger-light: #ff9d9d;
+  --po-danger-pastel: #ff7c7c;
+
+  --po-info: #81a5f9;
+  --po-info-light: #a9c1f8;
+  --po-info-deep: #3a5fa8;
+
+  --po-success: #53d0b2;
+
+  --po-warning: #f4cf0c;
+  --po-warning-deep: #8a6f00;
+  --po-warning-dark: #b45309;
+
+  --po-lime: #a0cf1a;
+  --po-olive: #5c7c00;
+
+  /* Warna "tinta" untuk teks di atas latar putih yang tetap terbaca.
+     `--primary` (#A0CF1A) terlalu terang untuk teks di atas putih
+     (kontras ~2.1:1), jadi varian gelapnya dipakai untuk teks tombol garis. */
+  --po-primary-ink: #374709;
+
+  /* --- Penanda jenis hari pada kalender libur ---------------------------
+     Tiap jenis punya pasangan latar/garis/penanda/tinta. Rasio kontras tinta
+     terhadap latarnya sendiri sudah diukur (semua ≥ 6.4:1):
+
+       libur nasional  #a02c2c di atas #fdf0f0  → 6.54:1
+       cuti bersama    #6f5700 di atas #fdf7e6  → 6.46:1
+       peringatan      #2f4d8f di atas #eef2fb  → 7.26:1
+
+     Bentuk penanda juga dibedakan (bulat / kotak / belah ketupat) supaya
+     informasi tidak bergantung pada warna saja. */
+  --po-holiday-bg: #fdf0f0;
+  --po-holiday-border: #f0c9c9;
+  --po-holiday-flag: #c94b4b;
+  --po-holiday-ink: #a02c2c;
+
+  --po-cutitogether-bg: #fdf7e6;
+  --po-cutitogether-border: #ecd9a3;
+  --po-cutitogether-flag: #8a6f00;
+  --po-cutitogether-ink: #6f5700;
+
+  --po-event-bg: #eef2fb;
+  --po-event-border: #cbd8ef;
+  --po-event-flag: #3a5fa8;
+  --po-event-ink: #2f4d8f;
+
+  /* Peringatan ringan (mis. data PO gagal dimuat) — sama dengan keluarga
+     cuti bersama karena maknanya sejenis: "perhatikan, tapi tidak gagal". */
+  --po-warning-soft: #fdf7e6;
+  --po-warning-ink: #6f5700;
+
+  /* Kilau animasi kerangka muat (skeleton). */
+  --po-skeleton-sheen: rgba(255, 255, 255, 0.65);
+
+  /* --- Permukaan pratinjau konverter ----------------------------------
+     Pratinjau dokumen harus terasa seperti kertas, bukan seperti kartu UI.
+     Latar sedikit lebih terang dari kartu dan garis tipis netral dipakai
+     untuk tabel agar angka tetap mudah dibaca. */
+  --po-paper: #ffffff;
+  --po-paper-line: #d8d8dc;
+  --po-paper-head: #f3f4f6;
+  --po-paper-ink: #1f2328;
+  --po-paper-ink-soft: #5a5f66;
+
+  /* --- Warna untuk dokumen yang ditempel ke Word/Excel -------------------
+     Nilai ini TIDAK ikut tema: hasil tempel selalu dokumen cetak berlatar
+     terang, sehingga mode gelap pun harus memakai garis abu terang. */
+  --po-doc-line: #999999;
+  --po-doc-head-bg: #f2f2f2;
+  --po-doc-ink: #1a1a1a;
+
+  /* --- Tombol panah carousel berita -------------------------------------
+     Tombol ini duduk di atas FOTO berita dari situs lain, jadi latarnya
+     tidak boleh mengikuti permukaan kartu — foto terang akan menghapus
+     tombolnya. Dua lapis netral gelap dengan opasitas tinggi dipakai agar
+     ikon putih tetap ≥ 4.5:1 di atas foto paling terang sekalipun
+     (putih di atas #1b1b1b = 15.9:1). */
+  --po-stage-nav-bg: rgba(24, 24, 24, 0.72);
+  --po-stage-nav-bg-hover: rgba(24, 24, 24, 0.92);
+
+  /* --- Jam digital -------------------------------------------------------
+     Jam sengaja berlatar NAVY di kedua tema, dengan angka LIME.
+
+     Alasannya kontras: lime murni di atas putih hanya 1.84:1 — tidak
+     terbaca. Di atas navy nilainya 9.65:1. Karena itu latar gelap dipakai
+     di mode terang maupun gelap; jam tampil seperti instrumen, bukan teks
+     biasa, dan warnanya tetap terbaca tanpa mengorbankan permintaan "lime".
+
+     Angka terukur terhadap --po-clock-bg:
+       digit lime    #a0cf1a → 9.65:1
+       titik redup   #7d9c14 → 5.60:1
+       label         #b9bec8 → 9.50:1
+       tanggal       #dddddd → 13.05:1
+       zona          #8fae18 → 6.95:1  */
+  --po-clock-bg: #111828;
+  --po-clock-ink: #a0cf1a;
+  --po-clock-dim: #7d9c14;
+  --po-clock-label: #b9bec8;
+  --po-clock-date: #dddddd;
+  --po-clock-tz: #8fae18;
+}
+
+/* --------------------------------------------------------------------------
+   Varian mode gelap untuk penanda kalender & skeleton.
+
+   Diukur terhadap permukaan kartu gelap template (#2c2c2c) dan latarnya
+   sendiri; tinta berkisar 7.4–8.6:1.
+   -------------------------------------------------------------------------- */
+[data-theme-version='dark'] {
+  --po-holiday-bg: #3a2323;
+  --po-holiday-border: #6b3a3a;
+  --po-holiday-ink: #ffb3b3;
+
+  --po-cutitogether-bg: #3a3320;
+  --po-cutitogether-border: #6b5d2e;
+  --po-cutitogether-ink: #f4cf0c;
+
+  --po-event-bg: #232c3a;
+  --po-event-border: #3c4f6b;
+  --po-event-ink: #a9c1f8;
+
+  --po-warning-soft-dark: #3a3320;
+  --po-warning-ink-dark: #f4cf0c;
+
+  --po-skeleton-sheen: rgba(255, 255, 255, 0.06);
+
+  /* Pratinjau konverter di mode gelap: kertas tetap sedikit lebih terang
+     dari kartu agar batas dokumen terlihat, tanpa menyilaukan. */
+  --po-paper: #262626;
+  --po-paper-line: #4a4a4a;
+  --po-paper-head: #333333;
+  --po-paper-ink: #ececec;
+  --po-paper-ink-soft: #b9b9b9;
+}

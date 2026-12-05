@@ -1,0 +1,227 @@
+import axios from 'axios';
+
+/**
+ * Klien API bot PO.
+ *
+ * Cakupan sengaja hanya PO (sesuai lingkup aplikasi): dashboard, sheet
+ * PO 2026, dan OCR. Endpoint modul lama (kasbon, kas kecil, warehouse,
+ * supplier, material, Google Drive settings) tidak dipakai lagi di UI ini.
+ *
+ * Semua path relatif terhadap `/api`; Vite mem-proxy `/api` ke backend
+ * (`BOT_API_TARGET`) saat dev, dan Nginx mem-proxy-nya saat produksi.
+ */
+const api = axios.create({
+  baseURL: '/api',
+  timeout: 60000,
+});
+
+/**
+ * Terjemahkan galat HTTP menjadi kalimat yang bisa dibaca pengguna.
+ *
+ * Tiga kasus yang paling sering terjadi saat dev:
+ * - backend mati        -> Vite membalas 503 `BACKEND_OFFLINE`
+ * - token Google belum  -> backend membalas 401
+ * - endpoint belum ada  -> 404
+ * Tanpa ini, UI hanya menampilkan "Request failed with status code 503".
+ */
+function describeError(error) {
+  const status = error?.response?.status;
+  const payload = error?.response?.data;
+
+  if (payload?.error && typeof payload.error === 'string') {
+    return payload.error;
+  }
+
+  if (status === 503) {
+    return 'Backend belum berjalan. Jalankan server bot atau aktifkan mode mock (MOCK_API=1).';
+  }
+  if (status === 401 || status === 403) {
+    return 'Backend menolak permintaan: otorisasi Google Sheets belum siap (token tidak valid).';
+  }
+  if (status === 404) {
+    return 'Endpoint tidak ditemukan di backend.';
+  }
+  if (status >= 500) {
+    return `Backend gagal memproses permintaan (HTTP ${status}).`;
+  }
+  if (error?.code === 'ECONNABORTED') {
+    return 'Permintaan melewati batas waktu. Coba lagi.';
+  }
+  if (error?.code === 'ERR_NETWORK') {
+    return 'Tidak dapat menghubungi backend. Pastikan server bot berjalan.';
+  }
+  return error?.message || 'Terjadi kesalahan saat menghubungi backend.';
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    error.friendlyMessage = describeError(error);
+    return Promise.reject(error);
+  }
+);
+
+/** Pesan galat siap tampil untuk pengguna. */
+export function errorText(error, fallback = 'Terjadi kesalahan.') {
+  return error?.friendlyMessage || error?.message || fallback;
+}
+
+/** Ringkasan dashboard: total nilai, jumlah PO, status, kurs. */
+export async function getStats() {
+  const res = await api.get('/stats');
+  return res.data;
+}
+
+/** Daftar baris PO 2026 (satu baris = satu item pesanan). */
+export async function getPOs(params = {}) {
+  const res = await api.get('/pos', { params });
+  return res.data;
+}
+
+/** Detail satu PO (semua baris item dengan `noPo` yang sama). */
+export async function getPODetail(noPo) {
+  const res = await api.get(`/pos/${encodeURIComponent(noPo)}`);
+  return res.data;
+}
+
+/** Simpan PO baru (header + daftar item). */
+export async function createPO(poData) {
+  const res = await api.post('/pos', poData);
+  return res.data;
+}
+
+/** Perbarui kolom tertentu pada seluruh baris item satu PO. */
+export async function updatePO(noPo, updateData) {
+  const res = await api.patch(`/pos/${encodeURIComponent(noPo)}`, updateData);
+  return res.data;
+}
+
+/**
+ * Batalkan PO (soft delete).
+ *
+ * Catatan penting: backend mendaftarkan handler ini sebagai
+ * `router.delete('/api/pos/:noPo')` di dalam router yang sudah dipasang pada
+ * `app.use('/api', …)`. Akibatnya URL yang benar-benar hidup adalah
+ * `/api/api/pos/:noPo`, bukan `/api/pos/:noPo`. Karena backend tidak boleh
+ * diubah dari sini, path ganda itu dipakai apa adanya dan diberi nama
+ * konstan supaya jelas ini disengaja, bukan salah ketik.
+ */
+const CANCEL_PO_PATH = '/api/pos';
+
+export async function cancelPO(noPo, reason) {
+  const res = await api.delete(`${CANCEL_PO_PATH}/${encodeURIComponent(noPo)}`, {
+    data: { reason },
+  });
+  return res.data;
+}
+
+/** Master material untuk validasi kode + autofill nama. */
+export async function getMaterials(params = {}) {
+  const res = await api.get('/materials', { params });
+  return res.data;
+}
+
+/** Tarik ulang data dari Google Sheets ke cache lokal. */
+export async function triggerSync() {
+  const res = await api.post('/sync');
+  return res.data;
+}
+
+/** Kurs USD/IDR Bank Indonesia. */
+export async function getKursUsd(refresh = false) {
+  const res = await api.get('/kurs/usd', { params: { refresh: !!refresh } });
+  return res.data;
+}
+
+/** Paksa ambil kurs terbaru dari sumber. */
+export async function refreshKursUsd() {
+  const res = await api.post('/kurs/usd/refresh');
+  return res.data;
+}
+
+/** Ekstraksi OCR untuk banyak berkas (foto atau PDF) sekaligus. */
+export async function parseOcrFiles(files) {
+  const formData = new FormData();
+  for (const f of files) {
+    formData.append('files', f);
+  }
+  const res = await api.post('/ocr/parse', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180000,
+  });
+  return res.data;
+}
+
+/** Simpan hasil OCR yang sudah diverifikasi. */
+export async function commitBatchOCR(pos) {
+  const res = await api.post('/ocr/batch-commit', { pos });
+  return res.data;
+}
+
+/**
+ * Konverter universal: dokumen apa pun (foto/PDF) → blok teks + tabel.
+ *
+ * Berbeda dari `/ocr/parse` yang menebak jenis dokumen PO, endpoint ini
+ * mempertahankan urutan asli isi dokumen, sehingga struk, invoice, atau nota
+ * bensin tetap terbaca sebagai kop → tabel → total → catatan.
+ */
+export async function convertDocuments(files) {
+  const formData = new FormData();
+  for (const f of files) {
+    formData.append('files', f);
+  }
+  const res = await api.post('/convert/parse', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    // AI Vision boleh memakan waktu lama untuk PDF multi-halaman.
+    timeout: 240000,
+  });
+  return res.data;
+}
+
+/**
+ * Ekspor blok hasil konversi menjadi berkas .xlsx atau .docx.
+ *
+ * Respons berupa biner, jadi galat HTTP juga datang sebagai Blob. Blob itu
+ * dibaca ulang di sini supaya pesan dari backend (`{ error }`) tetap sampai
+ * ke pengguna alih-alih tampil sebagai "Request failed with status code 500".
+ */
+export async function exportConverted({ title, blocks, target }) {
+  try {
+    const res = await api.post(
+      '/convert/export',
+      { title, blocks, target },
+      { responseType: 'blob', timeout: 120000 }
+    );
+
+    const disposition = res.headers?.['content-disposition'] || '';
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    const fallback = `konversi.${target === 'word' ? 'docx' : 'xlsx'}`;
+    const filename = match ? decodeURIComponent(match[1]) : fallback;
+
+    return { blob: res.data, filename };
+  } catch (error) {
+    const payload = error?.response?.data;
+    if (payload instanceof Blob) {
+      try {
+        const text = await payload.text();
+        const parsed = JSON.parse(text);
+        if (parsed?.error) {
+          error.friendlyMessage = parsed.error;
+        }
+      } catch {
+        /* biarkan describeError yang menentukan pesannya */
+      }
+    }
+    throw error;
+  }
+}
+
+/** Dokumen lampiran (DO, faktur, invoice) milik satu PO. */
+export async function getPoDocuments(noPo, docType) {
+  const res = await api.get(`/documents/po/${encodeURIComponent(noPo)}`, {
+    params: { docType },
+  });
+  return res.data;
+}
+
+export default api;
