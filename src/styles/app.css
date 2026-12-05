@@ -4535,6 +4535,9 @@ button.po-stat:focus-visible {
   padding: 0.55rem 0.9rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+  /* Tanpa ini sel mewarisi #888888 milik Bootstrap (3.54:1 di atas putih,
+     gagal WCAG AA) — header sudah diwarnai, sel isinya belum. */
+  color: var(--po-body);
 }
 
 .po-settings-table tbody tr:last-child td {
