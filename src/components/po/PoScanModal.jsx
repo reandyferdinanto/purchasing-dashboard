@@ -52,6 +52,25 @@ export default function PoScanModal({ open, onClose, onSaved }) {
   const cameraRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [state, setState] = useState(INITIAL);
+  const [sources, setSources] = useState([]);
+  const sourcesRef = useRef([]);
+
+  useEffect(() => {
+    sourcesRef.current = sources;
+  }, [sources]);
+
+  useEffect(
+    () => () => {
+      sourcesRef.current.forEach((f) => {
+        try {
+          URL.revokeObjectURL(f.url);
+        } catch {
+          /* abaikan */
+        }
+      });
+    },
+    []
+  );
 
   const { documents, processing, error, busyId, batchBusy } = state;
 
@@ -62,6 +81,16 @@ export default function PoScanModal({ open, onClose, onSaved }) {
       setState(INITIAL);
       setDragging(false);
       if (inputRef.current) inputRef.current.value = '';
+      setSources((prev) => {
+        prev.forEach((f) => {
+          try {
+            URL.revokeObjectURL(f.url);
+          } catch {
+            /* abaikan */
+          }
+        });
+        return [];
+      });
     }
   }, [open]);
 
@@ -94,6 +123,14 @@ export default function PoScanModal({ open, onClose, onSaved }) {
       toast(invalid, 'warning');
       return;
     }
+
+    const previews = files.map((file, i) => ({
+      key: `src-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+      name: file.name,
+      isPdf: file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''),
+      url: URL.createObjectURL(file),
+    }));
+    setSources((prev) => [...prev, ...previews]);
 
     patchState({ processing: true, error: null });
 
@@ -375,6 +412,35 @@ export default function PoScanModal({ open, onClose, onSaved }) {
           Ambil Foto dengan Kamera
         </button>
         </>
+      )}
+
+      {sources.length > 0 && (
+        <div className="po-src-block">
+          <p className="po-src-label mb-0">Berkas dipilih</p>
+          <div className="po-src-strip">
+            {sources.map((f) => (
+              <div className="po-src-item" key={f.key}>
+                <a
+                  className="po-src-link"
+                  href={f.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Buka pratinjau ${f.name}`}
+                  title={f.name}
+                >
+                  {f.isPdf ? (
+                    <span className="po-src-thumb is-pdf">
+                      <i className="bi bi-file-earmark-pdf" aria-hidden="true" />
+                    </span>
+                  ) : (
+                    <img className="po-src-thumb" src={f.url} alt="" />
+                  )}
+                  <span className="po-src-name">{f.name}</span>
+                </a>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {error && (

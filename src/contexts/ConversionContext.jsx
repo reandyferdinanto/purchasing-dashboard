@@ -1,36 +1,35 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { convertDocuments, errorText } from '../services/api.js';
 import { toast } from '../components/ui/Confirm.js';
 
 /**
- * Sesi konversi dokumen yang hidup di level aplikasi.
+ * Sesi konversi dokumen yang hidup di level aplikasi (bukan halaman).
  *
- * Provider ini sengaja dipasang di atas `Shell`, bukan di dalam halaman OCR.
- * Akibatnya proses konversi tetap berjalan walau pengguna berpindah halaman
- * (halaman OCR unmount, promise dan state tetap di provider), dan hasilnya
- * masih ada ketika pengguna kembali.
+ * Multi-berkas diproses BERURUTAN, satu permintaan per berkas:
+ *   berkas 1 selesai/gagal → berkas 2 → dst.
+ * Dengan begitu satu berkas bermasalah tidak menggagalkan yang lain, hasil
+ * tiap berkas langsung muncul, dan laporan galat bisa menyebut berkas/halaman
+ * yang gagal. PDF multi-halaman dipecah per 2 halaman oleh server; halaman
+ * yang gagal dilaporkan tanpa membatalkan halaman lain.
  *
- * Pembatalan:
- *   - manual: `cancel()` dari tombol Batal di halaman;
- *   - otomatis: pengaman waktu yang diskalakan dari total ukuran berkas.
- * Tidak ada pembatalan lain (mis. pindah halaman) — sesuai permintaan.
+ * Provider ini dipasang di atas `Shell`, jadi proses tetap berjalan saat
+ * pengguna berpindah halaman.
  */
 
 const ConversionContext = createContext(null);
 
 const BASE_MS = 60 * 1000;
 const PER_MB_MS = 25 * 1000;
-const PER_EXTRA_FILE_MS = 15 * 1000;
 const MIN_MS = 90 * 1000;
 const MAX_MS = 15 * 60 * 1000;
 
 let docSeq = 0;
+let srcSeq = 0;
 
-function timeoutForFiles(files) {
-  const totalBytes = files.reduce((sum, f) => sum + (f.size || 0), 0);
-  const mb = totalBytes / (1024 * 1024);
-  const raw = BASE_MS + mb * PER_MB_MS + Math.max(0, files.length - 1) * PER_EXTRA_FILE_MS;
-  return { totalBytes, mb, timeoutMs: Math.min(MAX_MS, Math.max(MIN_MS, raw)) };
+function timeoutForFile(file) {
+  const mb = (file?.size || 0) / (1024 * 1024);
+  const raw = BASE_MS + mb * PER_MB_MS;
+  return { mb, timeoutMs: Math.min(MAX_MS, Math.max(MIN_MS, raw)) };
 }
 
 function formatDuration(ms) {
@@ -40,115 +39,250 @@ function formatDuration(ms) {
   return m > 0 ? `${m} mnt ${s} dtk` : `${s} dtk`;
 }
 
+function normalizeDocument(doc) {
+  return {
+    ...doc,
+    key: `doc-${(docSeq += 1)}`,
+    blocks: (doc.blocks || []).map((block) =>
+      block.type === 'table'
+        ? { ...block, rows: (block.rows || []).map((row) => [...row]) }
+        : { ...block, lines: [...(block.lines || [])] }
+    ),
+    pageErrors: Array.isArray(doc.pageErrors) ? doc.pageErrors : [],
+    pages: doc.pages || 0,
+    pagesRead: doc.pagesRead != null ? doc.pagesRead : doc.pages || 0,
+    editing: false,
+    busy: false,
+  };
+}
+
 export function ConversionProvider({ children }) {
   const [documents, setDocuments] = useState([]);
+  const [sourceFiles, setSourceFiles] = useState([]);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState(null);
   const [job, setJob] = useState(null);
+  const [report, setReport] = useState([]);
 
   const controllerRef = useRef(null);
   const timerRef = useRef(null);
   const reasonRef = useRef(null);
+  const cancelAllRef = useRef(false);
+  const sourceRef = useRef([]);
+
+  useEffect(() => {
+    sourceRef.current = sourceFiles;
+  }, [sourceFiles]);
+
+  useEffect(
+    () => () => {
+      sourceRef.current.forEach((f) => {
+        try {
+          URL.revokeObjectURL(f.url);
+        } catch {
+          /* abaikan */
+        }
+      });
+    },
+    []
+  );
+
+  const patchSource = useCallback((key, patch) => {
+    setSourceFiles((prev) => prev.map((f) => (f.key === key ? { ...f, ...patch } : f)));
+  }, []);
 
   const cancel = useCallback(() => {
-    if (!controllerRef.current) return;
+    if (!controllerRef.current && !processing) return;
+    cancelAllRef.current = true;
     reasonRef.current = 'user';
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    controllerRef.current.abort();
-  }, []);
+    if (controllerRef.current) controllerRef.current.abort();
+  }, [processing]);
 
   const convertFiles = useCallback(async (files, target) => {
     const list = Array.from(files || []);
     if (list.length === 0) return;
-    if (controllerRef.current) {
-      toast('Masih ada konversi yang berjalan. Tunggu atau batalkan dulu.', 'warning');
+    if (controllerRef.current || cancelAllRef.current) {
+      toast('Masih ada proses konversi berjalan.', 'warning');
       return;
     }
 
-    const { totalBytes, mb, timeoutMs } = timeoutForFiles(list);
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    reasonRef.current = null;
-
-    const startedAt = Date.now();
+    const previews = list.map((file) => ({
+      key: `src-${(srcSeq += 1)}`,
+      name: file.name,
+      size: file.size,
+      isPdf: file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''),
+      url: URL.createObjectURL(file),
+      status: 'pending',
+      error: null,
+    }));
+    setSourceFiles((prev) => [...prev, ...previews]);
     setProcessing(true);
     setError(null);
-    setJob({
-      startedAt,
-      timeoutMs,
-      autoCancelAt: startedAt + timeoutMs,
-      fileCount: list.length,
-      totalBytes,
-      target,
-    });
+    setReport([]);
+    cancelAllRef.current = false;
 
-    timerRef.current = setTimeout(() => {
-      reasonRef.current = 'timeout';
-      controller.abort();
-    }, timeoutMs);
+    const results = [];
 
-    try {
-      const res = await convertDocuments(list, { signal: controller.signal });
+    for (let i = 0; i < list.length; i += 1) {
+      if (cancelAllRef.current) break;
 
-      const incoming = (res?.documents || []).map((doc) => ({
-        ...doc,
-        key: `doc-${(docSeq += 1)}`,
-        blocks: (doc.blocks || []).map((block) =>
-          block.type === 'table'
-            ? { ...block, rows: (block.rows || []).map((row) => [...row]) }
-            : { ...block, lines: [...(block.lines || [])] }
-        ),
-        editing: false,
-        busy: false,
-      }));
+      const file = list[i];
+      const preview = previews[i];
+      const { mb, timeoutMs } = timeoutForFile(file);
+      patchSource(preview.key, { status: 'processing', error: null });
 
-      setDocuments((prev) => [...prev, ...incoming]);
+      const startedAt = Date.now();
+      setJob({
+        index: i,
+        total: list.length,
+        name: file.name,
+        startedAt,
+        timeoutMs,
+        autoCancelAt: startedAt + timeoutMs,
+      });
 
-      const readable = incoming.filter((doc) => !doc.isEmpty).length;
-      if (readable === 0) {
-        setError(
-          res?.error ||
-            'Dokumen tidak dapat dibaca. Coba foto ulang dengan pencahayaan yang lebih baik.'
-        );
-      } else {
-        toast(`${readable} dokumen siap disalin ke ${target === 'word' ? 'Word' : 'Excel'}`);
-      }
-    } catch (err) {
-      if (reasonRef.current === 'user') {
-        setError('Konversi dibatalkan.');
-        toast('Konversi dibatalkan', 'info');
-      } else if (reasonRef.current === 'timeout') {
-        setError(
-          `Konversi dihentikan otomatis karena melebihi batas ${formatDuration(
-            timeoutMs
-          )} untuk berkas ${mb.toFixed(1)} MB. Coba pecah PDF menjadi beberapa bagian atau kecilkan berkas.`
-        );
-        toast('Konversi dihentikan otomatis (terlalu lama)', 'warning');
-      } else {
-        const msg = errorText(err, 'Gagal mengonversi dokumen');
-        setError(msg);
-        toast(msg, 'error');
-      }
-    } finally {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      controllerRef.current = null;
+      const controller = new AbortController();
+      controllerRef.current = controller;
       reasonRef.current = null;
-      setProcessing(false);
-      setJob(null);
+      timerRef.current = setTimeout(() => {
+        reasonRef.current = 'timeout';
+        controller.abort();
+      }, timeoutMs);
+
+      try {
+        const res = await convertDocuments([file], { signal: controller.signal });
+        const doc = (res?.documents || [])[0];
+
+        if (!doc) {
+          throw new Error(res?.error || 'Tidak ada hasil dari berkas ini.');
+        }
+
+        const normalized = normalizeDocument(doc);
+        setDocuments((prev) => [...prev, normalized]);
+
+        const entry = {
+          key: preview.key,
+          name: file.name,
+          status: doc.isEmpty ? 'error' : 'done',
+          pages: doc.pages || 0,
+          pagesRead: doc.pagesRead != null ? doc.pagesRead : doc.pages || 0,
+          pageErrors: Array.isArray(doc.pageErrors) ? doc.pageErrors : [],
+          error: doc.isEmpty
+            ? doc.error || 'Tidak ada teks/tabel yang terbaca.'
+            : undefined,
+        };
+        results.push(entry);
+        setReport((prev) => [...prev, entry]);
+        patchSource(preview.key, {
+          status: doc.isEmpty ? 'error' : 'done',
+          error: entry.error || null,
+        });
+      } catch (err) {
+        if (reasonRef.current === 'user') {
+          patchSource(preview.key, { status: 'cancelled', error: 'Dibatalkan.' });
+          results.push({ key: preview.key, name: file.name, status: 'cancelled', error: 'Dibatalkan.' });
+          setReport((prev) => [
+            ...prev,
+            { key: preview.key, name: file.name, status: 'cancelled', error: 'Dibatalkan.' },
+          ]);
+          break;
+        }
+
+        if (reasonRef.current === 'timeout') {
+          const msg = `Melebihi batas ${formatDuration(timeoutMs)} untuk berkas ${mb.toFixed(1)} MB.`;
+          patchSource(preview.key, { status: 'error', error: msg });
+          results.push({ key: preview.key, name: file.name, status: 'error', error: msg });
+          setReport((prev) => [
+            ...prev,
+            { key: preview.key, name: file.name, status: 'error', error: msg },
+          ]);
+        } else {
+          const msg = errorText(err, 'Gagal mengonversi berkas');
+          patchSource(preview.key, { status: 'error', error: msg });
+          results.push({ key: preview.key, name: file.name, status: 'error', error: msg });
+          setReport((prev) => [
+            ...prev,
+            { key: preview.key, name: file.name, status: 'error', error: msg },
+          ]);
+        }
+      } finally {
+        if (timerRef.current) {
+          clearTimeout(timerRef.current);
+          timerRef.current = null;
+        }
+        controllerRef.current = null;
+        reasonRef.current = null;
+        setJob(null);
+      }
     }
-  }, []);
+
+    // Berkas yang belum sempat diproses karena dibatalkan manual.
+    if (cancelAllRef.current) {
+      const rest = previews.slice(results.length);
+      for (const p of rest) {
+        patchSource(p.key, { status: 'cancelled', error: 'Dibatalkan.' });
+        setReport((prev) => [
+          ...prev,
+          { key: p.key, name: p.name, status: 'cancelled', error: 'Dibatalkan.' },
+        ]);
+      }
+      setError('Konversi dibatalkan.');
+      toast('Konversi dibatalkan', 'info');
+    } else {
+      const failed = results.filter((r) => r.status === 'error');
+      const done = results.filter((r) => r.status === 'done');
+      if (failed.length > 0 && done.length === 0) {
+        setError('Semua berkas gagal dikonversi. Lihat laporan di bawah.');
+      }
+      if (failed.length > 0) {
+        toast(
+          `${done.length} berkas selesai, ${failed.length} berkas bermasalah. Lihat laporan.`,
+          'warning'
+        );
+      } else if (done.length > 0) {
+        toast(`${done.length} berkas siap disalin ke ${target === 'word' ? 'Word' : 'Excel'}`);
+      }
+    }
+
+    cancelAllRef.current = false;
+    setProcessing(false);
+    setJob(null);
+  }, [patchSource]);
 
   const clearAll = useCallback(() => {
     if (processing) return;
+    setSourceFiles((prev) => {
+      prev.forEach((f) => {
+        try {
+          URL.revokeObjectURL(f.url);
+        } catch {
+          /* abaikan */
+        }
+      });
+      return [];
+    });
     setDocuments([]);
+    setReport([]);
     setError(null);
   }, [processing]);
+
+  const removeSource = useCallback((srcKey) => {
+    setSourceFiles((prev) => {
+      const target = prev.find((f) => f.key === srcKey);
+      if (target) {
+        try {
+          URL.revokeObjectURL(target.url);
+        } catch {
+          /* abaikan */
+        }
+      }
+      return prev.filter((f) => f.key !== srcKey);
+    });
+  }, []);
 
   const patchLine = useCallback(
     (docKey, lineIndex, value) =>
@@ -217,12 +351,15 @@ export function ConversionProvider({ children }) {
   const value = useMemo(
     () => ({
       documents,
+      sourceFiles,
       processing,
       error,
       job,
+      report,
       convertFiles,
       cancel,
       clearAll,
+      removeSource,
       patchLine,
       patchCell,
       toggleEditing,
@@ -231,12 +368,15 @@ export function ConversionProvider({ children }) {
     }),
     [
       documents,
+      sourceFiles,
       processing,
       error,
       job,
+      report,
       convertFiles,
       cancel,
       clearAll,
+      removeSource,
       patchLine,
       patchCell,
       toggleEditing,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exportConverted, errorText } from '../services/api.js';
 import { useConversion } from '../contexts/ConversionContext.jsx';
+import ConversionReport from '../components/ocr/ConversionReport.jsx';
 import { toast } from '../components/ui/Confirm.js';
 import { EmptyState } from '../components/ui/States.jsx';
 import { blockStats, copyBlocks, downloadBlob, isNumericCell } from '../lib/convert.js';
@@ -92,10 +93,13 @@ export default function OcrPage() {
 
   const {
     documents,
+    sourceFiles,
     processing,
     error,
     job,
+    report,
     convertFiles,
+    removeSource,
     cancel,
     clearAll,
     patchLine,
@@ -112,6 +116,40 @@ export default function OcrPage() {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [processing]);
+
+  // Hasil lama otomatis diringkas agar halaman tidak menumpuk; dokumen
+  // terbaru tetap terbuka. Tiap kartu bisa dibuka/tutup manual.
+  const [collapsedKeys, setCollapsedKeys] = useState(() => new Set());
+  const prevDocCount = useRef(0);
+  useEffect(() => {
+    if (documents.length > prevDocCount.current) {
+      setCollapsedKeys((prev) => {
+        const next = new Set(prev);
+        documents.slice(0, -1).forEach((d) => next.add(d.key));
+        const newest = documents[documents.length - 1];
+        if (newest) next.delete(newest.key);
+        return next;
+      });
+    } else if (documents.length < prevDocCount.current) {
+      setCollapsedKeys((prev) => {
+        const alive = new Set(documents.map((d) => d.key));
+        const next = new Set();
+        prev.forEach((k) => {
+          if (alive.has(k)) next.add(k);
+        });
+        return next;
+      });
+    }
+    prevDocCount.current = documents.length;
+  }, [documents]);
+
+  const toggleCollapse = (key) =>
+    setCollapsedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const format = FORMATS.find((f) => f.id === formatId) || FORMATS[0];
   const target = format.target;
@@ -274,13 +312,18 @@ export default function OcrPage() {
                       aria-hidden="true"
                     />
                     <p className="mb-1 fw-bold mt-2">
-                      Membaca dokumen… ({clock(elapsedSec)})
+                      Membaca dokumen{job ? ` (${job.index + 1}/${job.total})` : ''}… ({clock(elapsedSec)})
                     </p>
+                    {job?.name && (
+                      <p className="mb-1 po-text-muted po-src-progress-name" title={job.name}>
+                        {job.name}
+                      </p>
+                    )}
                     <p className="mb-1 po-text-muted" style={{ fontSize: '0.75rem' }}>
-                      AI Vision dipakai lebih dulu; bila tidak tersedia otomatis jatuh ke Tesseract.
+                      Diproses per berkas; PDF dibaca per 2 halaman.
                     </p>
                     <p className="mb-0 po-text-muted" style={{ fontSize: '0.72rem' }}>
-                      Pengaman otomatis menghentikan proses dalam {clock(remainSec)} bila terlalu lama.
+                      Pengaman otomatis menghentikan berkas ini dalam {clock(remainSec)} bila terlalu lama.
                     </p>
                     <div className="po-wave" aria-hidden="true">
                       <span />
@@ -338,6 +381,68 @@ export default function OcrPage() {
                 )}
               </div>
 
+              {sourceFiles.length > 0 && (
+                <div className="po-src-block">
+                  <p className="po-src-label mb-0">Berkas dipilih</p>
+                  <div className="po-src-strip">
+                    {sourceFiles.map((f) => (
+                      <div className="po-src-item" key={f.key}>
+                        <a
+                          className="po-src-link"
+                          href={f.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Buka pratinjau ${f.name}`}
+                          title={f.name}
+                        >
+                          {f.isPdf ? (
+                            <span className="po-src-thumb is-pdf">
+                              <i className="bi bi-file-earmark-pdf" aria-hidden="true" />
+                            </span>
+                          ) : (
+                            <img className="po-src-thumb" src={f.url} alt="" />
+                          )}
+                          <span className="po-src-name">{f.name}</span>
+                          <span className={`po-src-status is-${f.status || 'pending'}`}>
+                            <i
+                              className={`bi ${
+                                f.status === 'done'
+                                  ? 'bi-check2-circle'
+                                  : f.status === 'error'
+                                    ? 'bi-exclamation-triangle'
+                                    : f.status === 'processing'
+                                      ? 'bi-arrow-repeat spin'
+                                      : f.status === 'cancelled'
+                                        ? 'bi-slash-circle'
+                                        : 'bi-clock'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            {f.status === 'done'
+                              ? 'Selesai'
+                              : f.status === 'error'
+                                ? 'Gagal'
+                                : f.status === 'processing'
+                                  ? 'Proses'
+                                  : f.status === 'cancelled'
+                                    ? 'Batal'
+                                    : 'Menunggu'}
+                          </span>
+                        </a>
+                        <button
+                          type="button"
+                          className="po-src-remove"
+                          onClick={() => removeSource(f.key)}
+                          aria-label={`Hapus pratinjau ${f.name}`}
+                        >
+                          <i className="bi bi-x" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {error && (
                 <div className="alert alert-danger py-2 mt-3 mb-0" role="alert">
                   {error}
@@ -347,7 +452,7 @@ export default function OcrPage() {
           </div>
         </div>
 
-        <div className="col-lg-4">
+        <div className="col-lg-4 d-none d-lg-block">
           <div className="card h-100">
             <div className="card-header">
               <h4 className="card-title mb-0">Cara Kerja</h4>
@@ -395,6 +500,8 @@ export default function OcrPage() {
         </div>
 
         <div className="card-body">
+          {!processing && report.length > 0 && <ConversionReport report={report} />}
+
           {documents.length === 0 ? (
             <EmptyState
               icon="bi-file-earmark-arrow-up"
@@ -433,6 +540,8 @@ export default function OcrPage() {
                     key={doc.key}
                     doc={doc}
                     target={target}
+                    collapsed={collapsedKeys.has(doc.key)}
+                    onToggleCollapse={() => toggleCollapse(doc.key)}
                     onToggleEdit={() => toggleEditing(doc.key)}
                     onPatchLine={(i, v) => patchLine(doc.key, i, v)}
                     onPatchCell={(bi, ri, ci, v) => patchCell(doc.key, bi, ri, ci, v)}
@@ -457,7 +566,7 @@ export default function OcrPage() {
  * mudah dibaca); mode koreksi menggantinya dengan input agar salah baca OCR
  * bisa diperbaiki sebelum disalin.
  */
-function ConvertedDoc({ doc, target, onToggleEdit, onPatchLine, onPatchCell, onCopy, onDownload, onRemove }) {
+function ConvertedDoc({ doc, target, collapsed, onToggleCollapse, onToggleEdit, onPatchLine, onPatchCell, onCopy, onDownload, onRemove }) {
   const stats = blockStats(doc.blocks);
   const isPdf = doc.filename.toLowerCase().endsWith('.pdf');
 
@@ -486,16 +595,40 @@ function ConvertedDoc({ doc, target, onToggleEdit, onPatchLine, onPatchCell, onC
           </span>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-link btn-sm text-danger p-0"
-          onClick={onRemove}
-          aria-label={`Hapus ${doc.filename}`}
-        >
-          <i className="bi bi-x-lg" aria-hidden="true" />
-        </button>
+        <div className="po-conv-head-actions">
+          <button
+            type="button"
+            className="btn btn-link btn-sm p-0"
+            onClick={onToggleCollapse}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? `Buka hasil ${doc.filename}` : `Ringkas hasil ${doc.filename}`}
+            title={collapsed ? 'Buka hasil' : 'Ringkas hasil'}
+          >
+            <i className={`bi ${collapsed ? 'bi-chevron-down' : 'bi-chevron-up'}`} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="btn btn-link btn-sm text-danger p-0"
+            onClick={onRemove}
+            aria-label={`Hapus ${doc.filename}`}
+          >
+            <i className="bi bi-x-lg" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
+      {!collapsed && (
+        <>
+      {doc.pageErrors && doc.pageErrors.length > 0 && (
+        <div className="po-conv-warn" role="status">
+          <i className="bi bi-exclamation-triangle" aria-hidden="true" />
+          <span>
+            {doc.pageErrors.length} halaman gagal dibaca (hal.{' '}
+            {doc.pageErrors.map((e) => e.page).join(', ')}). Halaman lain tetap tersedia dan
+            berkas tetap bisa diunduh.
+          </span>
+        </div>
+      )}
       {doc.title && <h6 className="po-conv-title">{doc.title}</h6>}
 
       <div className="po-conv-body">
@@ -619,6 +752,8 @@ function ConvertedDoc({ doc, target, onToggleEdit, onPatchLine, onPatchCell, onC
             : 'Hasil salin berupa tabrahan kolom; unduhan berupa .xlsx dengan angka numerik.'}
         </span>
       </div>
+        </>
+      )}
     </div>
   );
 }

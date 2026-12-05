@@ -4961,3 +4961,288 @@ button.po-stat:focus-visible {
     gap: 0.5rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+   22. Pratinjau berkas sumber & hasil yang bisa diringkas
+
+   Setelah unggah/foto, berkas sumber tampil sebagai strip thumbnail kecil
+   (bukan kartu besar) supaya halaman tidak memanjang. Hasil lama otomatis
+   diringkas; panah di kepala kartu membuka/menutup isinya.
+   -------------------------------------------------------------------------- */
+.po-src-block {
+  margin-top: 0.85rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-src-block {
+  border-top-color: var(--po-dark-4);
+}
+
+.po-src-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-src-label {
+  color: var(--po-dark-muted);
+}
+
+.po-src-strip {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-bottom: 0.25rem;
+  overflow-x: auto;
+}
+
+.po-src-item {
+  position: relative;
+  flex: 0 0 auto;
+  width: 5.25rem;
+}
+
+.po-src-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-decoration: none;
+}
+
+.po-src-thumb {
+  display: block;
+  width: 5.25rem;
+  height: 4rem;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  background: var(--po-surface);
+}
+
+.po-src-thumb.is-pdf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: var(--po-danger-ink);
+}
+
+[data-theme-version='dark'] .po-src-thumb {
+  border-color: var(--po-dark-4);
+  background: var(--po-dark-3);
+}
+
+.po-src-name {
+  display: block;
+  overflow: hidden;
+  font-size: 0.62rem;
+  color: var(--po-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme-version='dark'] .po-src-name {
+  color: var(--po-dark-muted);
+}
+
+.po-src-remove {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--po-white);
+  color: var(--po-danger-ink);
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.po-src-remove:hover,
+.po-src-remove:focus-visible {
+  background: var(--po-danger-soft);
+}
+
+[data-theme-version='dark'] .po-src-remove {
+  border-color: var(--po-dark-4);
+  background: var(--po-dark-2);
+  color: var(--po-danger-light);
+}
+
+.po-conv-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
+/* --------------------------------------------------------------------------
+   23. Status pratinjau, laporan konversi, peringatan halaman
+
+   Status berkas memakai teks + ikon (bukan hanya warna). Laporan hanya
+   muncul setelah proses selesai; peringatan halaman menempel di kartu hasil
+   agar pengguna tahu bagian mana yang tidak terbaca.
+   -------------------------------------------------------------------------- */
+.po-src-progress-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.po-src-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.6rem;
+  color: var(--po-subtle);
+}
+
+.po-src-status.is-done {
+  color: var(--po-olive);
+}
+
+.po-src-status.is-error {
+  color: var(--po-danger-ink);
+}
+
+.po-src-status.is-processing {
+  color: var(--po-info-deep);
+}
+
+[data-theme-version='dark'] .po-src-status {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-src-status.is-done {
+  color: var(--po-good-light);
+}
+
+[data-theme-version='dark'] .po-src-status.is-error {
+  color: var(--po-danger-light);
+}
+
+[data-theme-version='dark'] .po-src-status.is-processing {
+  color: var(--po-info-light);
+}
+
+.po-conv-report {
+  padding: 0.6rem 0.7rem;
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--po-surface);
+}
+
+.po-conv-report.has-warning {
+  border-color: var(--po-cutitogether-border);
+  background: var(--po-warning-soft);
+}
+
+[data-theme-version='dark'] .po-conv-report {
+  border-color: var(--po-dark-4);
+  background: var(--po-dark-2);
+}
+
+[data-theme-version='dark'] .po-conv-report.has-warning {
+  border-color: var(--po-dark-4);
+  background: var(--po-warning-soft-dark);
+}
+
+.po-conv-report-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-conv-report-head {
+  color: var(--po-dark-text-2);
+}
+
+.po-conv-report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.po-conv-report-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.72rem;
+  color: var(--po-body);
+}
+
+[data-theme-version='dark'] .po-conv-report-item {
+  color: var(--po-dark-text);
+}
+
+.po-conv-report-name {
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.po-conv-report-meta {
+  flex: 0 0 auto;
+  color: var(--po-subtle);
+  text-align: right;
+}
+
+[data-theme-version='dark'] .po-conv-report-meta {
+  color: var(--po-dark-muted);
+}
+
+.po-conv-report-item.is-error .po-conv-report-meta {
+  color: var(--po-danger-ink);
+  font-weight: 600;
+}
+
+.po-conv-report-item.is-warn .po-conv-report-meta {
+  color: var(--po-warning-ink);
+  font-weight: 600;
+}
+
+[data-theme-version='dark'] .po-conv-report-item.is-error .po-conv-report-meta {
+  color: var(--po-danger-light);
+}
+
+[data-theme-version='dark'] .po-conv-report-item.is-warn .po-conv-report-meta {
+  color: var(--po-warning-ink-dark);
+}
+
+.po-conv-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.6rem;
+  border: 1px solid var(--po-cutitogether-border);
+  border-radius: 0.45rem;
+  background: var(--po-warning-soft);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--po-warning-ink);
+}
+
+[data-theme-version='dark'] .po-conv-warn {
+  border-color: var(--po-dark-4);
+  background: var(--po-warning-soft-dark);
+  color: var(--po-warning-ink-dark);
+}
