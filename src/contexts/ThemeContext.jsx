@@ -62,6 +62,7 @@ export function ThemeProvider({ children }) {
   const [resolvedSidebar, setResolvedSidebar] = useState(() =>
     resolveSidebarStyle(readStored(STORAGE_SIDEBAR, defaultSidebarPreference()))
   );
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     document.body.setAttribute('data-theme-version', theme);
@@ -87,6 +88,7 @@ export function ThemeProvider({ children }) {
     // Saat sidebar kembali penuh, tutup drawer mobile
     if (!['overlay', 'mini'].includes(resolvedSidebar)) {
       document.getElementById('main-wrapper')?.classList.remove('menu-toggle');
+      setMobileNavOpen(false);
     }
   }, [resolvedSidebar]);
 
@@ -101,13 +103,17 @@ export function ThemeProvider({ children }) {
 
   const /** Buka/tutup drawer sidebar (mobile & tablet): class `.menu-toggle` pada #main-wrapper */
     toggleMobileNav = useCallback(() => {
-      document.getElementById('main-wrapper')?.classList.toggle('menu-toggle');
-      document.querySelector('.hamburger')?.classList.toggle('is-active');
+      setMobileNavOpen((prev) => {
+        const next = !prev;
+        const wrapper = document.getElementById('main-wrapper');
+        if (wrapper) wrapper.classList.toggle('menu-toggle', next);
+        return next;
+      });
     }, []);
 
   const closeMobileNav = useCallback(() => {
+    setMobileNavOpen(false);
     document.getElementById('main-wrapper')?.classList.remove('menu-toggle');
-    document.querySelector('.hamburger')?.classList.remove('is-active');
   }, []);
 
   const value = useMemo(
@@ -116,12 +122,22 @@ export function ThemeProvider({ children }) {
       isDark: theme === 'dark',
       sidebarStyle: resolvedSidebar,
       preferredSidebar,
+      mobileNavOpen,
       toggleTheme,
       toggleSidebar,
       toggleMobileNav,
       closeMobileNav,
     }),
-    [theme, resolvedSidebar, preferredSidebar, toggleTheme, toggleSidebar, toggleMobileNav, closeMobileNav]
+    [
+      theme,
+      resolvedSidebar,
+      preferredSidebar,
+      mobileNavOpen,
+      toggleTheme,
+      toggleSidebar,
+      toggleMobileNav,
+      closeMobileNav,
+    ]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

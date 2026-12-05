@@ -14,6 +14,7 @@ import {
 import { formatDate } from '../lib/format.js';
 import BotWhatsappCard from '../components/settings/BotWhatsappCard.jsx';
 import BotFeaturesCard from '../components/settings/BotFeaturesCard.jsx';
+import DriveSettingsCard from '../components/settings/DriveSettingsCard.jsx';
 
 /**
  * Pengaturan akun & keamanan.
@@ -199,9 +200,81 @@ export default function SettingsPage() {
 
   const adminCount = useMemo(() => users.filter((u) => u.role === 'admin').length, [users]);
 
+  // Navigasi 3 bagian. Hanya satu bagian dirender sekaligus agar halaman
+  // pendek dan tidak salah klik. Tab admin disembunyikan untuk viewer.
+  const [tab, setTab] = useState('akun');
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash.replace('#', '');
+    if (hash === 'bot' || hash === 'drive') {
+      setTab(hash);
+    } else if (params.get('drive') === 'connected') {
+      setTab('drive');
+      toast('Akun Drive terhubung. Atur folder tujuannya di bawah.');
+    }
+  }, [isAdmin]);
+
+  const selectTab = (next) => {
+    setTab(next);
+    try {
+      window.history.replaceState(null, '', `#${next}`);
+    } catch {
+      /* abaikan bila history diblokir */
+    }
+  };
+
   return (
     <>
-      <div className="row g-3">
+      <ul className="nav nav-tabs po-settings-tabs" role="tablist" aria-label="Bagian pengaturan">
+        <li className="nav-item" role="presentation">
+          <button
+            type="button"
+            role="tab"
+            className={`nav-link ${tab === 'akun' ? 'active' : ''}`.trim()}
+            aria-selected={tab === 'akun'}
+            aria-controls="settings-akun"
+            onClick={() => selectTab('akun')}
+          >
+            <i className="bi bi-person-gear me-1" aria-hidden="true" />
+            Akun &amp; Keamanan
+          </button>
+        </li>
+        {isAdmin && (
+          <li className="nav-item" role="presentation">
+            <button
+              type="button"
+              role="tab"
+              className={`nav-link ${tab === 'bot' ? 'active' : ''}`.trim()}
+              aria-selected={tab === 'bot'}
+              aria-controls="settings-bot"
+              onClick={() => selectTab('bot')}
+            >
+              <i className="bi bi-whatsapp me-1" aria-hidden="true" />
+              Bot WhatsApp
+            </button>
+          </li>
+        )}
+        {isAdmin && (
+          <li className="nav-item" role="presentation">
+            <button
+              type="button"
+              role="tab"
+              className={`nav-link ${tab === 'drive' ? 'active' : ''}`.trim()}
+              aria-selected={tab === 'drive'}
+              aria-controls="settings-drive"
+              onClick={() => selectTab('drive')}
+            >
+              <i className="bi bi-google me-1" aria-hidden="true" />
+              Google Drive
+            </button>
+          </li>
+        )}
+      </ul>
+
+      {tab === 'akun' && (
+      <div className="row g-3" id="settings-akun" role="tabpanel">
         {/* ---------------- Keamanan akun sendiri ---------------- */}
         <div className="col-xl-5">
           <div className="card po-settings-card">
@@ -455,16 +528,24 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ---------------- Bot WhatsApp & fitur (admin) ---------------- */}
-      {isAdmin && (
-        <div className="row g-3 mt-1">
+      {isAdmin && tab === 'bot' && (
+        <div className="row g-3" id="settings-bot" role="tabpanel">
           <div className="col-xl-7">
             <BotWhatsappCard />
           </div>
           <div className="col-xl-5">
             <BotFeaturesCard />
           </div>
+        </div>
+      )}
+
+      {/* ---------------- Google Drive (admin) ---------------- */}
+      {isAdmin && tab === 'drive' && (
+        <div id="settings-drive" role="tabpanel">
+          <DriveSettingsCard />
         </div>
       )}
 

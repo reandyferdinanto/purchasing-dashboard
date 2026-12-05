@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 
@@ -68,7 +68,8 @@ function hasActiveChild(group, pathname) {
 
 export default function AppSidebar({ totalRows }) {
   const { pathname } = useLocation();
-  const { closeMobileNav } = useTheme();
+  const { closeMobileNav, mobileNavOpen } = useTheme();
+  const navRef = useRef(null);
 
   // Semua grup tertutup saat pertama dimuat. State diinisialisasi dari daftar
   // grup (bukan dari pathname) supaya perilakunya tidak bergantung pada
@@ -87,8 +88,27 @@ export default function AppSidebar({ totalRows }) {
   // tidak dipasang — mengklik submenu akan langsung melipat grup yang baru
   // saja dibuka, dan pengguna kehilangan penanda posisinya.
 
+  // Di layar mobile, klik di luar panel (atau tombol toggle) menutup drawer.
+  // Listener hanya aktif saat drawer terbuka agar tidak membebani halaman.
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+
+    const onPointerDown = (e) => {
+      if (navRef.current && navRef.current.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('.po-nav-control')) return;
+      closeMobileNav();
+    };
+
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+    };
+  }, [mobileNavOpen, closeMobileNav]);
+
   return (
-    <div className="deznav">
+    <div className="deznav" ref={navRef}>
       <div className="deznav-scroll">
         <ul className="metismenu" id="menu">
           {GROUPS.map((group) => {

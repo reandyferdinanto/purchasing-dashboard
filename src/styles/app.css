@@ -291,6 +291,14 @@ body {
   justify-content: center;
 }
 
+/* Ikon aksi sidebar (daftar / panah kiri / panah kanan). Warna navy di atas
+   limau agar kontras; ukuran konsisten dengan tombol template. */
+.nav-control .po-nav-back-glyph {
+  color: var(--po-navy);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
 .nav-control .hamburger {
   left: 0;
   top: 0;
@@ -5248,4 +5256,228 @@ button.po-stat:focus-visible {
   border-color: var(--po-dark-4);
   background: var(--po-warning-soft-dark);
   color: var(--po-warning-ink-dark);
+}
+
+/* --------------------------------------------------------------------------
+   24. Pengaturan Google Drive (multi-akun)
+
+   Kartu ini memakai ulang gaya Pengaturan: tiap akun adalah blok dengan
+   input folder + tombol Simpan/Uji, lalu saklar mirror. Baris dibungkus pada
+   layar sempit agar tidak memaksa scroll horizontal.
+   -------------------------------------------------------------------------- */
+.po-drive-global {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.85rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+
+[data-theme-version='dark'] .po-drive-global {
+  border-bottom-color: var(--po-dark-4);
+}
+
+.po-drive-acct {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.po-drive-acct:last-of-type {
+  border-bottom: 0;
+}
+
+[data-theme-version='dark'] .po-drive-acct {
+  border-bottom-color: var(--po-dark-4);
+}
+
+.po-drive-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.po-drive-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-drive-name {
+  color: var(--po-dark-text-2);
+}
+
+.po-drive-meta {
+  overflow: hidden;
+  font-size: 0.7rem;
+  color: var(--po-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme-version='dark'] .po-drive-meta {
+  color: var(--po-dark-muted);
+}
+
+.po-drive-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0.4rem;
+}
+
+.po-drive-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.po-drive-row .form-control {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.po-drive-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin-top: 0.5rem;
+  font-size: 0.74rem;
+}
+
+.po-drive-connect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+
+.po-drive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  font-size: 0.68rem;
+  color: var(--po-info-deep);
+  text-decoration: none;
+}
+
+.po-drive-link:hover,
+.po-drive-link:focus-visible {
+  background: var(--po-soft-surface);
+}
+
+[data-theme-version='dark'] .po-drive-link {
+  border-color: var(--po-dark-4);
+  color: var(--po-info-light);
+}
+
+[data-theme-version='dark'] .po-drive-link:hover {
+  background: var(--po-dark-3);
+}
+
+/* --------------------------------------------------------------------------
+   25. Switch di mode gelap
+
+   Template menyetel latar `.form-check-input` ke warna gelap di mode gelap
+   dengan spesifisitas yang mengalahkan `.form-check-input:checked`, sehingga
+   saklar yang ON tampak hitam seperti OFF. Aturan di bawah menaikkan
+   spesifisitas: track OFF tetap netral terang, track ON memakai lime
+   (--primary). Knob bawaan tetap dipakai (putih saat ON).
+   -------------------------------------------------------------------------- */
+[data-theme-version='dark'] .form-switch .form-check-input {
+  background-color: var(--po-dark-4);
+  border-color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .form-switch .form-check-input:checked {
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+[data-theme-version='dark'] .form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 0.25rem var(--rgba-primary-1);
+}
+
+/* --------------------------------------------------------------------------
+   26. Navigasi bagian Pengaturan (Akun / Bot / Drive)
+
+   Tiga tab di atas agar hanya satu bagian yang tampil. Mengurangi scroll
+   panjang dan salah klik. Tab admin disembunyikan untuk viewer.
+   -------------------------------------------------------------------------- */
+.po-settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-settings-tabs {
+  border-bottom-color: var(--po-dark-4);
+}
+
+.po-settings-tabs .nav-item {
+  margin: 0;
+}
+
+.po-settings-tabs .nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0.4rem 0.4rem 0 0;
+  background: transparent;
+  color: var(--po-subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.po-settings-tabs .nav-link:hover {
+  color: var(--po-ink);
+  background: var(--po-soft-surface);
+}
+
+.po-settings-tabs .nav-link.active {
+  color: var(--po-primary-ink);
+  border-bottom-color: var(--primary);
+  background: var(--rgba-primary-1);
+}
+
+.po-settings-tabs .nav-link:focus-visible {
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 2px;
+}
+
+[data-theme-version='dark'] .po-settings-tabs .nav-link {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-settings-tabs .nav-link:hover {
+  color: var(--po-dark-text-2);
+  background: var(--po-dark-3);
+}
+
+[data-theme-version='dark'] .po-settings-tabs .nav-link.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  background: var(--po-dark-3);
+}
+
+@media (max-width: 575.98px) {
+  .po-settings-tabs .nav-item {
+    flex: 1 1 auto;
+  }
+
+  .po-settings-tabs .nav-link {
+    width: 100%;
+    justify-content: center;
+  }
 }

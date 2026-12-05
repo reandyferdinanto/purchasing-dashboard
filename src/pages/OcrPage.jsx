@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { exportConverted, errorText } from '../services/api.js';
+import { exportConverted, errorText, saveExportToDrive } from '../services/api.js';
 import { useConversion } from '../contexts/ConversionContext.jsx';
 import ConversionReport from '../components/ocr/ConversionReport.jsx';
 import { toast } from '../components/ui/Confirm.js';
@@ -220,15 +220,46 @@ export default function OcrPage() {
   const handleDownload = async (doc) => {
     setDocBusy(doc.key, true);
     try {
-      const { blob, filename } = await exportConverted({
+      const { blob, filename, driveCount, driveError } = await exportConverted({
         title: doc.title,
         blocks: doc.blocks,
         target,
+        saveDrive: true,
       });
       downloadBlob(blob, filename);
-      toast(`Berkas ${filename} diunduh`);
+      if (driveCount > 0 && !driveError) {
+        toast(`Berkas ${filename} diunduh & disimpan ke Drive`);
+      } else if (driveError) {
+        toast(`Berkas diunduh, tetapi gagal disimpan ke Drive: ${driveError}`, 'warning');
+      } else {
+        toast(`Berkas ${filename} diunduh`);
+      }
     } catch (err) {
       toast(errorText(err, 'Gagal mengunduh berkas'), 'error');
+    } finally {
+      setDocBusy(doc.key, false);
+    }
+  };
+
+  const handleSaveDrive = async (doc) => {
+    // Buka tab kosong lebih dulu (masih dalam gesture klik) supaya tidak
+    // diblokir popup, lalu arahkan ke file setelah unggahan selesai.
+    const win = window.open('', '_blank');
+    setDocBusy(doc.key, true);
+    try {
+      const res = await saveExportToDrive({ title: doc.title, blocks: doc.blocks, target });
+      const first = (res?.files || [])[0];
+      if (first?.driveUrl) {
+        if (win) win.location.href = first.driveUrl;
+        toast('Hasil konversi disimpan ke Drive');
+      } else {
+        if (win) win.close();
+        const msg = (res?.errors || []).map((e) => e.error).join('; ');
+        toast(msg || 'Gagal menyimpan ke Drive', 'error');
+      }
+    } catch (err) {
+      if (win) win.close();
+      toast(errorText(err, 'Gagal menyimpan ke Drive'), 'error');
     } finally {
       setDocBusy(doc.key, false);
     }
@@ -543,6 +574,7 @@ export default function OcrPage() {
                     collapsed={collapsedKeys.has(doc.key)}
                     onToggleCollapse={() => toggleCollapse(doc.key)}
                     onToggleEdit={() => toggleEditing(doc.key)}
+                    onSaveDrive={() => handleSaveDrive(doc)}
                     onPatchLine={(i, v) => patchLine(doc.key, i, v)}
                     onPatchCell={(bi, ri, ci, v) => patchCell(doc.key, bi, ri, ci, v)}
                     onCopy={(flavor) => handleCopy(doc, flavor)}
@@ -566,7 +598,7 @@ export default function OcrPage() {
  * mudah dibaca); mode koreksi menggantinya dengan input agar salah baca OCR
  * bisa diperbaiki sebelum disalin.
  */
-function ConvertedDoc({ doc, target, collapsed, onToggleCollapse, onToggleEdit, onPatchLine, onPatchCell, onCopy, onDownload, onRemove }) {
+function ConvertedDoc({ doc, target, collapsed, onToggleCollapse, onToggleEdit, onSaveDrive, onPatchLine, onPatchCell, onCopy, onDownload, onRemove }) {
   const stats = blockStats(doc.blocks);
   const isPdf = doc.filename.toLowerCase().endsWith('.pdf');
 
@@ -587,6 +619,19 @@ function ConvertedDoc({ doc, target, collapsed, onToggleCollapse, onToggleEdit, 
           </span>
 
           <span className="po-source-badge">{sourceLabel(doc.source)}</span>
+
+          {doc.driveFiles && doc.driveFiles.length > 0 && (
+            <a
+              className="po-drive-link"
+              href={doc.driveFiles[0].driveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Berkas sumber tersimpan di Google Drive"
+            >
+              <i className="bi bi-cloud-check" aria-hidden="true" />
+              Drive
+            </a>
+          )}
 
           <span className="po-conv-meta">
             {stats.tables > 0 && `${stats.tables} tabel`}
@@ -728,6 +773,16 @@ function ConvertedDoc({ doc, target, collapsed, onToggleCollapse, onToggleEdit, 
         <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => onCopy('word')}>
           <i className="bi bi-clipboard me-1" aria-hidden="true" />
           Salin ke Word
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm"
+          onClick={onSaveDrive}
+          disabled={doc.busy}
+        >
+          <i className="bi bi-cloud-arrow-up me-1" aria-hidden="true" />
+          Simpan ke Drive
         </button>
 
         <button

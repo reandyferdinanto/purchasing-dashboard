@@ -5,28 +5,26 @@ import { useTheme } from '../../contexts/ThemeContext.jsx';
 /**
  * Nav header (brand + tombol sidebar) — `div.nav-header` W3Admin.
  *
- * Satu tombol untuk dua perilaku, menyesuaikan lebar layar:
+ * Satu tombol, ikon mengikuti aksi:
  *
- *   >= 1200px (sidebar full)  → tombol berfungsi sebagai hamburger: mengecilkan
- *                               sidebar jadi `mini` (rel mini, 70px).
- *   mini (tablet / sudah dikecilkan) → ikon berubah menjadi panah balik dan
- *                               mengembalikan sidebar ke `full`.
- *   < 768px (overlay)         → tetap tombol drawer: membuka/menutup panel
- *                               sidebar yang menutupi konten.
+ *   desktop full  → panah kiri  (perkecil sidebar ke `mini`)
+ *   desktop mini  → panah kanan (perlebar sidebar ke `full`)
+ *   mobile tutup  → ikon daftar (buka drawer)
+ *   mobile buka   → panah kiri  (tutup drawer)
  *
- * Template aslinya menaruh ikon panah balik di `<body class="menu-toggle">`,
- * tetapi karena state di sini dikelola React (bukan class body), ikon dipilih
- * langsung dari `sidebarStyle`.
+ * Arah ikon selalu menunjuk ke arah gerak panel, bukan sekadar hiasan.
  */
 export default function NavHeader() {
-  const { sidebarStyle, preferredSidebar, toggleSidebar, toggleMobileNav } = useTheme();
+  const { sidebarStyle, mobileNavOpen, toggleSidebar, toggleMobileNav, closeMobileNav } = useTheme();
 
   const isOverlay = sidebarStyle === 'overlay';
-  const isCollapsed = sidebarStyle === 'mini' || preferredSidebar === 'mini';
+  const isMini = sidebarStyle === 'mini';
 
   const label = isOverlay
-    ? 'Buka menu'
-    : isCollapsed
+    ? mobileNavOpen
+      ? 'Tutup menu'
+      : 'Buka menu'
+    : isMini
       ? 'Perlebar sidebar'
       : 'Perkecil sidebar';
 
@@ -35,16 +33,29 @@ export default function NavHeader() {
     else toggleSidebar();
   };
 
-  // Tutup drawer overlay dengan Escape
+  // Tutup drawer overlay dengan Escape.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') {
-        document.getElementById('main-wrapper')?.classList.remove('menu-toggle');
-      }
+      if (e.key === 'Escape') closeMobileNav();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [closeMobileNav]);
+
+  /*
+   * Ikon mengikuti aksi, bukan hiasan:
+   *   overlay tertutup → daftar (buka menu)
+   *   overlay terbuka  → panah kiri (tutup menu)
+   *   desktop penuh    → panah kiri (perkecil sidebar)
+   *   desktop mini     → panah kanan (perlebar sidebar)
+   */
+  const icon = isOverlay
+    ? mobileNavOpen
+      ? 'bi-arrow-left'
+      : 'bi-list'
+    : isMini
+      ? 'bi-arrow-right'
+      : 'bi-arrow-left';
 
   return (
     <div className="nav-header">
@@ -57,21 +68,13 @@ export default function NavHeader() {
 
       <button
         type="button"
-        className={`nav-control po-nav-control${isCollapsed && !isOverlay ? ' is-back' : ''}`}
+        className={`nav-control po-nav-control${isMini ? ' is-back' : ''}`.trim()}
         aria-label={label}
         title={label}
-        aria-expanded={!isCollapsed}
+        aria-expanded={isOverlay ? mobileNavOpen : !isMini}
         onClick={handleClick}
       >
-        {isCollapsed && !isOverlay ? (
-          <i className="bi bi-arrow-left-short po-nav-back-glyph" aria-hidden="true" />
-        ) : (
-          <span className="hamburger" aria-hidden="true">
-            <span className="line" />
-            <span className="line" />
-            <span className="line" />
-          </span>
-        )}
+        <i className={`bi ${icon} po-nav-back-glyph`} aria-hidden="true" />
       </button>
     </div>
   );

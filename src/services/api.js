@@ -218,11 +218,11 @@ export async function convertDocuments(files, { signal } = {}) {
  * dibaca ulang di sini supaya pesan dari backend (`{ error }`) tetap sampai
  * ke pengguna alih-alih tampil sebagai "Request failed with status code 500".
  */
-export async function exportConverted({ title, blocks, target }) {
+export async function exportConverted({ title, blocks, target, saveDrive = false }) {
   try {
     const res = await api.post(
       '/convert/export',
-      { title, blocks, target },
+      { title, blocks, target, saveDrive },
       { responseType: 'blob', timeout: 120000 }
     );
 
@@ -231,7 +231,15 @@ export async function exportConverted({ title, blocks, target }) {
     const fallback = `konversi.${target === 'word' ? 'docx' : 'xlsx'}`;
     const filename = match ? decodeURIComponent(match[1]) : fallback;
 
-    return { blob: res.data, filename };
+    const rawUrl = res.headers?.['x-drive-url'];
+    const rawErr = res.headers?.['x-drive-error'];
+    return {
+      blob: res.data,
+      filename,
+      driveUrl: rawUrl ? decodeURIComponent(rawUrl) : null,
+      driveCount: Number(res.headers?.['x-drive-count'] || 0),
+      driveError: rawErr ? decodeURIComponent(rawErr) : null,
+    };
   } catch (error) {
     const payload = error?.response?.data;
     if (payload instanceof Blob) {
@@ -352,6 +360,50 @@ export async function getBotFeatures() {
 
 export async function setBotFeature(key, enabled) {
   const res = await api.put(`/openwa/features/${encodeURIComponent(key)}`, { enabled });
+  return res.data;
+}
+
+// ---------------------------------------------------------------------------
+// Google Drive sync — admin
+// ---------------------------------------------------------------------------
+
+export async function getDriveAccounts() {
+  const res = await api.get('/drive/accounts');
+  return res.data;
+}
+
+export async function updatePrimaryDrive(payload) {
+  const res = await api.put('/drive/accounts/primary', payload);
+  return res.data;
+}
+
+export async function updateDriveAccount(id, payload) {
+  const res = await api.put(`/drive/accounts/${encodeURIComponent(id)}`, payload);
+  return res.data;
+}
+
+export async function testDriveAccount(id, folderUrlOrId) {
+  const res = await api.post(`/drive/accounts/${encodeURIComponent(id)}/test`, { folderUrlOrId });
+  return res.data;
+}
+
+export async function connectDriveAccount(name) {
+  const res = await api.post('/drive/accounts/connect', { name });
+  return res.data;
+}
+
+export async function deleteDriveAccount(id) {
+  const res = await api.delete(`/drive/accounts/${encodeURIComponent(id)}`);
+  return res.data;
+}
+
+export async function saveDriveSettings(payload) {
+  const res = await api.put('/drive/settings', payload);
+  return res.data;
+}
+
+export async function saveExportToDrive({ title, blocks, target }) {
+  const res = await api.post('/drive/save-export', { title, blocks, target }, { timeout: 120000 });
   return res.data;
 }
 
