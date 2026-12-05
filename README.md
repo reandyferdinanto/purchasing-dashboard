@@ -22,6 +22,14 @@ Modul di luar PO **sengaja tidak ada**: Kasbon, Kas Kecil, Warehouse,
 Maintenance, Supplier, Material, statistik multi-tahun, dan Google Drive
 settings.
 
+Submenu sidebar **selalu mulai tertutup**, termasuk grup yang memuat halaman
+aktif — submenu hanya terbuka lewat klik. Tanpa itu tinggi menu berubah
+sendiri setiap navigasi dan terasa berisik. Judul grup tetap ditandai aktif
+(`mm-active`) supaya posisi pengguna masih terbaca.
+
+Halaman **Pengaturan** (akun & keamanan) tidak menjadi menu keempat: ia
+dibuka dari menu akun di header. Lihat bagian *Login & akun*.
+
 Ringkasan PO dulu berada di Dashboard. Setelah Dashboard diisi kurs, berita,
 dan kalender, ringkasan itu **dipindah ke halaman Sheet PO 2026** (bisa
 dilipat) supaya Dashboard tetap ringan dan ringkasan tetap dekat dengan
@@ -122,6 +130,48 @@ Buat `.env` (lihat `.env.example`):
 | --- | --- | --- |
 | `MOCK_API` | _(kosong)_ | `1` = layani `/api/*` dari mock lokal |
 | `BOT_API_TARGET` | `http://localhost:3000` | Alamat backend saat dev / preview |
+| `VITE_ADMIN_USER` | `admin` | Hanya **petunjuk** username di formulir login |
+| `VITE_ADMIN_PASSWORD` | `admin` | Tidak dipakai UI; lihat catatan di bawah |
+
+`VITE_*` disisipkan Vite ke bundle JavaScript yang dikirim ke browser, jadi
+**bukan pengamanan** — siapa pun bisa membacanya. Password sungguhan hanya
+ada sebagai hash scrypt di backend (`cache/users.json`), dibuat dari
+`AUTH_DEFAULT_USERNAME` / `AUTH_DEFAULT_PASSWORD` di `.env` repo
+`bot-po-whatsapp`. Halaman login memakai `VITE_ADMIN_USER` hanya untuk
+mengisi kolom username; kolom password selalu kosong.
+
+## Login & akun
+
+Halaman `/login` adalah satu-satunya pintu masuk. Selama pengguna belum
+masuk, `DataProvider` belum dipasang sehingga tidak ada satu pun permintaan
+`/api/pos` atau `/api/stats` yang dikirim (dulu halaman login ikut memicu
+401 di log server).
+
+- Akun awal dibuat backend saat pertama dijalankan: `admin` / `admin`
+  (ganti lewat **Pengaturan → Keamanan Akun**).
+- Password di-hash **scrypt** dengan salt acak per akun dan tidak pernah
+  dikirim balik ke UI.
+- Sesi memakai token bertanda tangan HMAC (stateless, tidak butuh tabel
+  sesi). Token disimpan di `localStorage`; `GET /api/auth/me` memvalidasinya
+  saat halaman dimuat.
+- Mengganti password menaikkan `tokenVersion` akun, sehingga sesi di
+  perangkat lain langsung berakhir tanpa perlu daftar sesi di server.
+- Percobaan login dibatasi per kombinasi IP + username (8 kali / 5 menit).
+- `AUTH_REQUIRE_API=false` (default) membuat `/api` tetap terbuka seperti
+  sebelumnya, supaya dashboard lama dan integrasi yang sudah berjalan tidak
+  putus. Set `true` bila seluruh API juga harus menolak tanpa token.
+
+Halaman **Pengaturan** dibuka dari menu akun di header (klik nama/avatar di
+kanan atas) — bukan menu sidebar keempat. Sidebar sengaja tetap tiga menu.
+Isinya dua hal yang dipisah tegas:
+
+| Bagian | Siapa | Isi |
+| --- | --- | --- |
+| Keamanan Akun | semua yang login | Ganti password sendiri (butuh password lama) |
+| Pengguna Dashboard | admin saja | Tambah akun, ubah nama/peran, reset password, hapus akun |
+
+Viewer tidak melihat tombol kelola pengguna, dan server tetap menolak
+(`403`) bila endpoint dipanggil langsung.
 
 ## Berita finansial
 
@@ -143,9 +193,18 @@ Hasil di-cache 10 menit di sisi klien. Kalau kedua jalur gagal dan ada cache
 lama, daftar lama tetap ditampilkan bersama penanda galat — bukan layar kosong.
 
 Tampilan berita berupa **carousel**: satu berita utama dengan strip thumbnail
-horizontal sebagai navigasi sekaligus penanda posisi ("3 / 6"). Tidak ada
-putar-otomatis — perpindahan hanya lewat tombol panah, thumbnail, atau tombol
-panah kiri/kanan saat fokus di dalam carousel.
+horizontal sebagai navigasi sekaligus penanda posisi ("3 / 6"). Putar-otomatis
+berjalan **setiap 3 detik** (`AUTOPLAY_MS`) dan menyala secara bawaan.
+Kontrolnya:
+
+- Tombol jeda/putar di header kartu. Pilihan disimpan di
+  `localStorage` (`botpo.news.autoplay`), jadi tidak perlu diulang tiap buka.
+- Berhenti saat fokus keyboard masuk ke carousel, saat tab disembunyikan, dan
+  saat kursor menunjuk tombol kontrol. Timer direset pada setiap perpindahan
+  slide supaya bilah progres selalu sinkron dengan sisa waktu.
+- Dimatikan seluruhnya saat `prefers-reduced-motion: reduce` — tombol dan
+  bilah progres disembunyikan, karena tanpa gerakan bilah hanya terlihat
+  seperti garis kosong.
 
 Foto utama memakai rasio **16:9**, sama dengan rasio gambar dari feed
 Detik/CNBC (terukur 1.773–1.791), sehingga `object-fit: cover` tidak memangkas
@@ -248,10 +307,12 @@ dev/
   backendGuardPlugin.js     penjaga backend & pesan 503 yang jelas
   newsPlugin.js             proxy /rss/feed + parser RSS
 src/
-  App.jsx                   shell + routing
-  pages/                    DashboardPage, PoSheetPage, OcrPage
+  App.jsx                   shell + routing + gerbang login
+  pages/                    LoginPage, DashboardPage, PoSheetPage, OcrPage,
+                            SettingsPage (akun & keamanan)
+  contexts/                 ThemeContext, AuthContext (sesi & token), DataContext
   components/
-    layout/                 NavHeader, AppSidebar, AppHeader, AppFooter
+    layout/                 NavHeader, AppSidebar, AppHeader (+ menu akun), AppFooter
     ui/                     Card, StatCard, Badge, Segmented, Modal, Confirm, States,
                             KursTicker, Clock (HeaderClock / DashboardClock)
     po/                     PoSummary, SheetTable, RowInspector, Create/Edit/Cancel PO,
@@ -259,8 +320,10 @@ src/
     dashboard/              KursCard, NewsFeed, HolidayCalendar, DataSourceCard
   services/
     api.js                  satu-satunya lapisan HTTP PO (axios, baseURL /api)
+                            + interceptor token Bearer & event `botpo:unauthorized`
                             + errorText() untuk pesan galat siap tampil
                             + convertDocuments() / exportConverted()
+                            + login/logout/getMe/getUsers/createUser/changePassword
     news.js                 rantai /rss/feed → rss2json + cache 10 menit
   styles/tokens.css         SEMUA nilai warna mentah (--po-*)
   styles/app.css            kelas komponen; tidak boleh ada hex
@@ -276,8 +339,9 @@ src/
   lewat `src/lib/tokens.js`.
 - **Satu sistem styling.** Hanya `style.css` template + `app.css`. Jangan
   menambahkan `bootstrap/dist/css/bootstrap.min.css`.
-- **Tanpa jQuery.** Modal, backdrop, dropdown, dan submenu sidebar dikendalikan
-  React (kelas `show` / `mm-show`), bukan metisMenu/plugin template.
+- **Tanpa jQuery.** Modal, backdrop, dropdown, submenu sidebar, dan menu akun
+  dikendalikan React (kelas `show` / `mm-show`), bukan metisMenu/plugin
+  template.
 - **Status lengkap.** Setiap daftar punya loading, kosong, galat + coba lagi,
   dan kondisi terfilter-kosong.
 - **Kontras terukur.** Setiap pasangan teks/latar dicek WCAG 4.5:1 di mode
@@ -285,13 +349,18 @@ src/
 
 ## Catatan backend
 
+- **Endpoint auth baru**: `POST /api/auth/login`, `GET /api/auth/me`,
+  `POST /api/auth/logout`, `GET|POST /api/auth/users`,
+  `PATCH|DELETE /api/auth/users/:id`, `POST /api/auth/change-password`.
+  Akun disimpan di `cache/users.json` (di-gitignore) dan kunci penanda tangan
+  token di `cache/auth_secret.key`. Keduanya harus ikut di-backup.
+- **Endpoint konversi**: `POST /api/convert/parse` (multipart `files`) dan
+  `POST /api/convert/export` (`{ title, blocks, target }` → berkas biner).
+  Keduanya memakai AI Vision yang sudah ada.
 - `DELETE` pembatalan PO didaftarkan backend sebagai `/api/pos/:noPo` di dalam
   router yang sudah di-mount pada `/api`, jadi URL hidupnya
   **`/api/api/pos/:noPo`**. UI memakai path itu apa adanya (lihat
   `CANCEL_PO_PATH` di `src/services/api.js`) sampai backend dirapikan.
-- Konverter memakai dua endpoint baru di backend: `POST /api/convert/parse`
-  (multipart `files`) dan `POST /api/convert/export` (`{ title, blocks,
-  target }` → berkas biner). Keduanya memakai AI Vision yang sudah ada.
 - Backend menyajikan SPA lamanya dari `bot-po-whatsapp/client/dist`
   (`src/server.js`). Agar app ini tampil di domain produksi, hasil `dist/`
   harus disajikan terpisah (blok `root` Nginx sendiri) dan `/api` di-proxy ke
@@ -311,6 +380,14 @@ powershell -NoProfile -File "C:/Users/eluon/.config/opencode/skills/ui-build-gua
 Hasil: build lulus, audit `0 error(s), 0 warning(s)`, dan tampilan
 diverifikasi pada 375 / 768 / 992 / 1440 px dalam mode terang dan gelap —
 termasuk state galat "backend mati" (bukan hanya happy path).
+
+Alur login diuji di browser terhadap mock API: login `admin`/`admin` masuk ke
+`/dashboard`, password salah menampilkan "Username atau password salah." di
+dalam formulir (bukan hanya di konsol), logout mengembalikan ke `/login` dan
+menghapus `localStorage.botpo.auth`. Sweep kontras otomatis pada `/login` dan
+`/settings` (terang + gelap, 375 dan 1440 px) menghasilkan **0 pelanggaran**;
+dua temuan awal diperbaiki — titik pemisah `--po-faint` (2.55:1) dan penanda
+wajib `*` merah tua (3.94:1 di atas kartu gelap).
 
 Konverter diuji end-to-end terhadap backend asli: gambar bertext → teks
 terbaca (jalur Tesseract tanpa `ROUTER9_API_KEY`), lalu `.xlsx` (7 KB, `PK`,

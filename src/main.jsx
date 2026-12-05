@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { ThemeProvider } from './contexts/ThemeContext.jsx';
-import { DataProvider } from './contexts/DataContext.jsx';
+import { AuthProvider } from './contexts/AuthContext.jsx';
 import './styles/tokens.css';
 import './styles/app.css';
 
@@ -14,9 +14,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         dipertahankan sampai upgrade ke v7. */}
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ThemeProvider>
-        <DataProvider>
+        <AuthProvider>
           <App />
-        </DataProvider>
+        </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>
   </React.StrictMode>

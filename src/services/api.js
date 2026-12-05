@@ -16,6 +16,27 @@ const api = axios.create({
 });
 
 /**
+ * Token login dikirim lewat header ini pada setiap permintaan.
+ *
+ * Disimpan di variabel modul, bukan dibaca dari localStorage per request:
+ * satu sumber kebenaran, dan `AuthContext` yang memanggil `setAuthToken`
+ * ketika sesi berubah. `null` berarti belum login (atau sudah keluar).
+ */
+let authToken = null;
+
+export function setAuthToken(token) {
+  authToken = token || null;
+}
+
+api.interceptors.request.use((config) => {
+  if (authToken) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${authToken}`;
+  }
+  return config;
+});
+
+/**
  * Terjemahkan galat HTTP menjadi kalimat yang bisa dibaca pengguna.
  *
  * Tiga kasus yang paling sering terjadi saat dev:
@@ -57,6 +78,16 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     error.friendlyMessage = describeError(error);
+
+    // Sesi login ditolak server → beri tahu AuthContext supaya layar kembali
+    // ke halaman login. Hanya untuk endpoint /auth: backend juga membalas 401
+    // ketika token Google Sheets belum siap pada /pos, dan itu BUKAN alasan
+    // mengeluarkan pengguna dari dashboard.
+    const url = error?.config?.url || '';
+    if (error?.response?.status === 401 && url.includes('/auth/') && !url.includes('/auth/login')) {
+      window.dispatchEvent(new Event('botpo:unauthorized'));
+    }
+
     return Promise.reject(error);
   }
 );
@@ -221,6 +252,50 @@ export async function getPoDocuments(noPo, docType) {
   const res = await api.get(`/documents/po/${encodeURIComponent(noPo)}`, {
     params: { docType },
   });
+  return res.data;
+}
+
+// ---------------------------------------------------------------------------
+// Autentikasi & akun
+// ---------------------------------------------------------------------------
+
+export async function login(username, password) {
+  const res = await api.post('/auth/login', { username, password });
+  return res.data;
+}
+
+export async function logout() {
+  const res = await api.post('/auth/logout');
+  return res.data;
+}
+
+export async function getMe() {
+  const res = await api.get('/auth/me');
+  return res.data;
+}
+
+export async function getUsers() {
+  const res = await api.get('/auth/users');
+  return res.data;
+}
+
+export async function createUser(payload) {
+  const res = await api.post('/auth/users', payload);
+  return res.data;
+}
+
+export async function updateUser(id, payload) {
+  const res = await api.patch(`/auth/users/${encodeURIComponent(id)}`, payload);
+  return res.data;
+}
+
+export async function deleteUser(id) {
+  const res = await api.delete(`/auth/users/${encodeURIComponent(id)}`);
+  return res.data;
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  const res = await api.post('/auth/change-password', { currentPassword, newPassword });
   return res.data;
 }
 

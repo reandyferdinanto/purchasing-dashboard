@@ -18,8 +18,8 @@ function json(res, body, status = 200) {
   res.end(JSON.stringify(body));
 }
 
-function delay(res, body, ms = 180) {
-  setTimeout(() => json(res, body), ms);
+function delay(res, body, ms = 180, status = 200) {
+  setTimeout(() => json(res, body, status), ms);
 }
 
 /** Parse query string dari URL relatif. */
@@ -252,6 +252,48 @@ const CONVERTED_DOCUMENTS = [
 ];
 
 export function mockApiPlugin({ enabled = false } = {}) {
+  /**
+   * Akun tiruan untuk mode MOCK_API.
+   *
+   * Disimpan di memori modul supaya menambah/mengganti akun terasa nyata
+   * selama sesi dev berjalan, tetapi kembali ke kondisi awal setiap server
+   * dijalankan ulang. Tidak ada hash password di sini — ini fixture, bukan
+   * penyimpanan kredensial.
+   */
+  const mockUsers = [
+    {
+      id: 'u-admin',
+      username: 'admin',
+      password: 'admin',
+      name: 'Administrator',
+      role: 'admin',
+      createdAt: '2026-01-05T02:00:00.000Z',
+      updatedAt: '2026-01-05T02:00:00.000Z',
+      lastLoginAt: null,
+    },
+  ];
+
+  const mockSessions = new Map();
+
+  function publicUser(u) {
+    const { password, ...rest } = u;
+    return rest;
+  }
+
+  function issueMockToken(user) {
+    const token = `mock.${user.id}.${Date.now().toString(36)}`;
+    mockSessions.set(token, user.id);
+    return token;
+  }
+
+  function userFromRequest(req) {
+    const header = req.headers?.authorization || '';
+    const match = /^Bearer\s+(.+)$/i.exec(String(header).trim());
+    if (!match) return null;
+    const id = mockSessions.get(match[1]);
+    return mockUsers.find((u) => u.id === id) || null;
+  }
+
   /** Middleware dipakai bersama oleh `dev` dan `preview`. */
   function createMiddleware() {
     return async (req, res, next) => {
@@ -261,6 +303,127 @@ export function mockApiPlugin({ enabled = false } = {}) {
       const path = url.split('?')[0];
       const params = query(url);
       const method = (req.method || 'GET').toUpperCase();
+
+      // --- Autentikasi ---
+      if (method === 'POST' && path === '/api/auth/login') {
+        const body = await readBody(req);
+        const username = String(body?.username || '').trim().toLowerCase();
+        const password = String(body?.password || '');
+        const user = mockUsers.find((u) => u.username === username && u.password === password);
+
+        if (!user) {
+          // `delay(res, body, ms)` argumen ketiga adalah MILIDETIK, bukan
+          // status. Tanpa `json()` di sini, login gagal akan dibalas 200 dan
+          // UI menampilkan "Server tidak mengirim token login" alih-alih
+          // "Username atau password salah".
+          return json(res, { success: false, error: 'Username atau password salah.' }, 401);
+        }
+
+        user.lastLoginAt = new Date().toISOString();
+        return delay(res, {
+          success: true,
+          token: issueMockToken(user),
+          expiresAt: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+          user: publicUser(user),
+        });
+      }
+
+      if (method === 'POST' && path === '/api/auth/logout') {
+        return delay(res, { success: true, message: 'Berhasil keluar.' }, 80);
+      }
+
+      if (path.startsWith('/api/auth/')) {
+        const me = userFromRequest(req);
+        if (!me) return delay(res, { success: false, error: 'Sesi berakhir. Silakan masuk kembali.' }, 120, 401);
+
+        if (method === 'GET' && path === '/api/auth/me') {
+          return delay(res, { success: true, user: publicUser(me) });
+        }
+
+        if (method === 'GET' && path === '/api/auth/users') {
+          return delay(res, { success: true, users: mockUsers.map(publicUser) });
+        }
+
+        if (method === 'POST' && path === '/api/auth/users') {
+          const body = await readBody(req);
+          const username = String(body?.username || '').trim().toLowerCase();
+          if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+            return json(res, { success: false, error: 'Username 3–32 karakter, hanya huruf kecil, angka, titik, garis bawah, atau strip.' }, 400);
+          }
+          if (mockUsers.some((u) => u.username === username)) {
+            return json(res, { success: false, error: 'Username sudah dipakai.' }, 409);
+          }
+          if (String(body?.password || '').length < 5) {
+            return json(res, { success: false, error: 'Password minimal 5 karakter.' }, 400);
+          }
+          const now = new Date().toISOString();
+          const created = {
+            id: `u-${Date.now().toString(36)}`,
+            username,
+            password: String(body.password),
+            name: String(body.name || '').trim() || username,
+            role: body.role === 'viewer' ? 'viewer' : 'admin',
+            createdAt: now,
+            updatedAt: now,
+            lastLoginAt: null,
+          };
+          mockUsers.push(created);
+          return delay(res, { success: true, user: publicUser(created) }, 220, 201);
+        }
+
+        const userMatch = path.match(/^\/api\/auth\/users\/([^/]+)$/);
+        if (userMatch) {
+          const target = mockUsers.find((u) => u.id === decodeURIComponent(userMatch[1]));
+          if (!target) return json(res, { success: false, error: 'Pengguna tidak ditemukan.' }, 404);
+
+          if (method === 'PATCH') {
+            const body = await readBody(req);
+            if (body?.password) {
+              if (String(body.password).length < 5) {
+                return json(res, { success: false, error: 'Password minimal 5 karakter.' }, 400);
+              }
+              target.password = String(body.password);
+            }
+            if (typeof body?.name === 'string') target.name = body.name.trim() || target.username;
+            if (body?.role === 'admin' || body?.role === 'viewer') target.role = body.role;
+            target.updatedAt = new Date().toISOString();
+            return delay(res, { success: true, user: publicUser(target) }, 220);
+          }
+
+          if (method === 'DELETE') {
+            if (target.id === me.id) {
+              return json(res, { success: false, error: 'Tidak bisa menghapus akun yang sedang dipakai.' }, 400);
+            }
+            if (mockUsers.length <= 1) {
+              return json(res, { success: false, error: 'Minimal satu akun harus tetap ada.' }, 400);
+            }
+            const idx = mockUsers.indexOf(target);
+            mockUsers.splice(idx, 1);
+            return delay(res, { success: true, id: target.id }, 200);
+          }
+        }
+
+        if (method === 'POST' && path === '/api/auth/change-password') {
+          const body = await readBody(req);
+          if (String(body?.currentPassword || '') !== me.password) {
+            return json(res, { success: false, error: 'Password saat ini salah.' }, 400);
+          }
+          if (String(body?.newPassword || '').length < 5) {
+            return json(res, { success: false, error: 'Password minimal 5 karakter.' }, 400);
+          }
+          if (body.currentPassword === body.newPassword) {
+            return json(res, { success: false, error: 'Password baru harus berbeda dari password lama.' }, 400);
+          }
+          me.password = String(body.newPassword);
+          me.updatedAt = new Date().toISOString();
+          return delay(res, {
+            success: true,
+            user: publicUser(me),
+            token: issueMockToken(me),
+            expiresAt: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+          }, 260);
+        }
+      }
 
       // --- Statistik ---
       if (method === 'GET' && path === '/api/stats') {

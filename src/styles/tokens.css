@@ -144,6 +144,33 @@
   --po-clock-label: #b9bec8;
   --po-clock-date: #dddddd;
   --po-clock-tz: #8fae18;
+
+  /* --- Login & akun ------------------------------------------------------
+     Panel identitas di halaman login memakai latar navy di KEDUA tema, sama
+     seperti jam digital: ia berperan sebagai sampul, bukan permukaan konten,
+     sehingga tidak perlu ikut berubah saat tema diganti. Nilai tinta di sini
+     diukur terhadap --po-auth-aside-bg:
+
+       judul putih       #ffffff → 17.2:1
+       paragraf          #c2c8d4 → 10.2:1
+       label kaki        #9aa3b2 → 7.0:1
+
+     Kartu butir ringkas memakai latar navy lebih terang supaya batasnya
+     terlihat tanpa garis. */
+  --po-auth-aside-bg: #111828;
+  --po-auth-aside-card: #1b2438;
+  --po-auth-aside-ink: #ffffff;
+  --po-auth-aside-ink-soft: #c2c8d4;
+  --po-auth-aside-ink-faint: #9aa3b2;
+
+  /* Peringatan galat di formulir: latar pastel + tinta gelap yang sama
+     keluarganya dengan penanda kalender (6.54:1). */
+  --po-danger-soft: #fdf0f0;
+  --po-danger-ink: #a02c2c;
+
+  /* Sorotan baris/identitas di halaman Pengaturan. */
+  --po-soft-surface: #f4f4f5;
+  --po-soft-surface-2: #ececee;
 }
 
 /* --------------------------------------------------------------------------

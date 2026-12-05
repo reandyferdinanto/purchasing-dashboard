@@ -1420,10 +1420,20 @@ button.po-stat:focus-visible {
   color: var(--po-danger);
 }
 
+[data-theme-version='dark'] .po-req {
+  /* --po-danger (#e95656) hanya 3.94:1 di atas kartu gelap (#2c2c2c).
+     Varian terangnya 7.02:1 dan tetap terbaca sebagai penanda wajib. */
+  color: var(--po-danger-light);
+}
+
 .po-error {
   color: var(--po-danger);
   font-size: 0.7rem;
   margin-top: 0.2rem;
+}
+
+[data-theme-version='dark'] .po-error {
+  color: var(--po-danger-light);
 }
 
 .po-item-card {
@@ -3953,6 +3963,742 @@ button.po-stat:focus-visible {
 
   .po-autoplay-bar {
     display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13b. Utilitas tambahan
+
+   `.min-w-0` dipakai beberapa komponen untuk mencegah flex item melar
+   melebihi ruangnya, tetapi class itu TIDAK ada di stylesheet template
+   (utility-nya dipangkas saat kompilasi). Tanpa definisi ini teks panjang
+   seperti nama pengguna akan memaksa header melebar.
+   -------------------------------------------------------------------------- */
+.min-w-0 {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   16. Login
+
+   Susunan dua kolom: panel identitas navy (kiri) dan formulir (kanan).
+   Panel identitas memakai latar navy di KEDUA tema — ia sampul, bukan
+   permukaan konten — sehingga tidak perlu aturan mode gelap terpisah.
+   Semua warna berasal dari token, tidak ada hex di sini.
+   -------------------------------------------------------------------------- */
+.po-auth {
+  display: flex;
+  min-height: 100dvh;
+  background: var(--po-white);
+}
+
+[data-theme-version='dark'] .po-auth {
+  background: var(--po-dark-1);
+}
+
+.po-auth-checking {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+}
+
+/* --- Panel identitas (kiri) --- */
+.po-auth-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 34%;
+  max-width: 30rem;
+  min-width: 0;
+  padding: 2.5rem 2rem;
+  background: var(--po-auth-aside-bg);
+  color: var(--po-auth-aside-ink-soft);
+}
+
+.po-auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.po-auth-brand-text {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--po-auth-aside-ink);
+}
+
+.po-auth-pitch h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--po-auth-aside-ink);
+}
+
+.po-auth-pitch p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--po-auth-aside-ink-soft);
+}
+
+.po-auth-points {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.po-auth-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--po-auth-aside-card);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--po-auth-aside-ink-soft);
+}
+
+.po-auth-points i {
+  margin-top: 0.1rem;
+  font-size: 0.9rem;
+  color: var(--po-clock-ink);
+}
+
+.po-auth-foot {
+  margin-top: auto;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--po-auth-aside-ink-faint);
+}
+
+/* --- Kolom formulir (kanan) --- */
+.po-auth-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 3rem 1.5rem;
+}
+
+.po-auth-theme {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+}
+
+.po-auth-form {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.po-auth-head h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--po-ink);
+}
+
+.po-auth-head p {
+  margin: 0 0 1.4rem;
+  font-size: 0.8rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-auth-head h2 {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-auth-head p {
+  color: var(--po-dark-muted);
+}
+
+.po-auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.4rem;
+  background: var(--po-danger-soft);
+  color: var(--po-danger-ink);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+[data-theme-version='dark'] .po-auth-alert {
+  background: var(--po-holiday-bg);
+  color: var(--po-holiday-ink);
+}
+
+.po-auth-field {
+  margin-bottom: 0.9rem;
+}
+
+/* Ikon di dalam input: wrapper flex, input tanpa border sendiri sehingga
+   seluruh kotak terlihat sebagai satu kontrol. */
+.po-auth-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.po-auth-input > i {
+  position: absolute;
+  left: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--po-faint);
+  pointer-events: none;
+}
+
+.po-auth-input .form-control {
+  height: 2.9rem;
+  padding-left: 2.25rem;
+}
+
+.po-auth-input .form-control[type='password'],
+.po-auth-input .form-control[type='text'] {
+  padding-right: 2.4rem;
+}
+
+.po-auth-eye {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--po-subtle);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.po-auth-eye:hover,
+.po-auth-eye:focus-visible {
+  background: var(--po-soft-surface);
+  color: var(--po-ink);
+}
+
+[data-theme-version='dark'] .po-auth-eye {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-auth-eye:hover,
+[data-theme-version='dark'] .po-auth-eye:focus-visible {
+  background: var(--po-dark-3);
+  color: var(--po-dark-text);
+}
+
+.po-auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2.9rem;
+  font-weight: 600;
+}
+
+.po-auth-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 1.1rem;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-auth-note {
+  color: var(--po-dark-muted);
+}
+
+/* --------------------------------------------------------------------------
+   17. Menu pengguna (header)
+
+   Dropdown dikendalikan React (Bootstrap JS tidak dimuat). Item memakai
+   <button>, bukan <a>, karena template memasang `[data-theme-version='dark']
+   a { color: … }` yang akan mengalahkan warna item menu.
+   -------------------------------------------------------------------------- */
+.po-user {
+  position: relative;
+}
+
+.po-user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.15rem;
+  padding: 0 0.6rem 0 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 1.2rem;
+  background: transparent;
+  color: var(--title);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.po-user-btn:hover,
+.po-user-btn:focus-visible,
+.po-user-btn.is-open {
+  background: var(--rgba-primary-1);
+  color: var(--primary-dark);
+}
+
+[data-theme-version='dark'] .po-user-btn {
+  color: var(--po-dark-text);
+}
+
+[data-theme-version='dark'] .po-user-btn:hover,
+[data-theme-version='dark'] .po-user-btn:focus-visible,
+[data-theme-version='dark'] .po-user-btn.is-open {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--primary);
+}
+
+.po-user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--po-navy);
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.po-user-name {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.po-user-caret {
+  font-size: 0.62rem;
+  transition: transform 0.15s ease;
+}
+
+.po-user-caret.is-up {
+  transform: rotate(180deg);
+}
+
+.po-user-menu {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 30;
+  min-width: 14rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--po-white);
+  box-shadow: 0 0.4rem 1.4rem rgba(0, 0, 0, 0.14);
+}
+
+[data-theme-version='dark'] .po-user-menu {
+  border-color: var(--po-dark-4);
+  background: var(--po-dark-2);
+  box-shadow: 0 0.4rem 1.4rem rgba(0, 0, 0, 0.45);
+}
+
+.po-user-head {
+  padding: 0.45rem 0.6rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.25rem;
+}
+
+[data-theme-version='dark'] .po-user-head {
+  border-bottom-color: var(--po-dark-4);
+}
+
+.po-user-head-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--po-ink);
+}
+
+.po-user-head-meta {
+  font-size: 0.72rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-user-head-name {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-user-head-meta {
+  color: var(--po-dark-muted);
+}
+
+.po-user-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--po-body);
+  font-size: 0.8rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.po-user-item:hover,
+.po-user-item:focus-visible {
+  background: var(--po-soft-surface);
+  color: var(--po-ink);
+}
+
+.po-user-item.is-danger {
+  color: var(--po-danger-deep);
+}
+
+.po-user-item.is-danger:hover,
+.po-user-item.is-danger:focus-visible {
+  background: var(--po-danger-soft);
+  color: var(--po-danger-ink);
+}
+
+[data-theme-version='dark'] .po-user-item {
+  color: var(--po-dark-text);
+}
+
+[data-theme-version='dark'] .po-user-item:hover,
+[data-theme-version='dark'] .po-user-item:focus-visible {
+  background: var(--po-dark-3);
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-user-item.is-danger {
+  color: var(--po-danger-light);
+}
+
+[data-theme-version='dark'] .po-user-item.is-danger:hover,
+[data-theme-version='dark'] .po-user-item.is-danger:focus-visible {
+  background: var(--po-holiday-bg);
+  color: var(--po-holiday-ink);
+}
+
+/* --------------------------------------------------------------------------
+   18. Pengaturan akun
+
+   Dua kartu berdampingan: keamanan akun sendiri (kiri) dan daftar pengguna
+   (kanan). Tabel memakai gaya ringkas karena isinya sedikit.
+   -------------------------------------------------------------------------- */
+.po-settings-card {
+  height: auto;
+  margin-bottom: 0;
+}
+
+.po-settings-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-theme-version='dark'] .po-settings-identity {
+  border-bottom-color: var(--po-dark-4);
+}
+
+.po-settings-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--rgba-primary-1);
+  color: var(--primary-dark);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.po-settings-avatar.is-sm {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.75rem;
+}
+
+[data-theme-version='dark'] .po-settings-avatar {
+  background: var(--po-dark-3);
+  color: var(--primary);
+}
+
+.po-settings-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--po-ink);
+}
+
+.po-settings-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--po-subtle);
+}
+
+.po-settings-dot {
+  /* Titik pemisah ikut warna teks sekunder: `--po-faint` (#a2a2a2) hanya
+     2.55:1 di atas putih, di bawah ambang teks. */
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-settings-dot {
+  color: var(--po-dark-muted);
+}
+
+.po-settings-you {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--rgba-primary-1);
+  color: var(--primary-dark);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+[data-theme-version='dark'] .po-settings-name {
+  color: var(--po-dark-text-2);
+}
+
+[data-theme-version='dark'] .po-settings-meta {
+  color: var(--po-dark-muted);
+}
+
+[data-theme-version='dark'] .po-settings-you {
+  background: var(--po-dark-3);
+  color: var(--primary);
+}
+
+.po-settings-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-settings-hint {
+  color: var(--po-dark-muted);
+}
+
+.po-settings-alert {
+  font-size: 0.78rem;
+}
+
+.po-settings-table {
+  font-size: 0.8rem;
+}
+
+.po-settings-table thead th {
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--po-subtle);
+}
+
+.po-settings-table tbody td {
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.po-settings-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+[data-theme-version='dark'] .po-settings-table thead th,
+[data-theme-version='dark'] .po-settings-table tbody td {
+  border-bottom-color: var(--po-dark-4);
+  color: var(--po-dark-text);
+}
+
+[data-theme-version='dark'] .po-settings-table thead th {
+  color: var(--po-dark-muted);
+}
+
+.po-settings-user {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.po-settings-when {
+  font-size: 0.74rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-settings-when {
+  color: var(--po-dark-muted);
+}
+
+.po-settings-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.po-settings-foot {
+  padding: 0.6rem 0.9rem;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--po-subtle);
+}
+
+.po-settings-foot p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+[data-theme-version='dark'] .po-settings-foot {
+  color: var(--po-dark-muted);
+}
+
+/* Meter kekuatan password: lima batang, bukan skor angka — cukup untuk
+   memberi umpan balik tanpa mengklaim keamanan yang tidak bisa diukur. */
+.po-strength {
+  margin-top: 0.4rem;
+}
+
+.po-strength-bars {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.po-strength-bars span {
+  flex: 1 1 0;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--po-surface-3);
+}
+
+.po-strength-bars span.is-on {
+  background: var(--primary);
+}
+
+[data-theme-version='dark'] .po-strength-bars span {
+  background: var(--po-dark-4);
+}
+
+[data-theme-version='dark'] .po-strength-bars span.is-on {
+  background: var(--primary);
+}
+
+.po-strength p {
+  font-size: 0.7rem;
+  color: var(--po-subtle);
+}
+
+[data-theme-version='dark'] .po-strength p {
+  color: var(--po-dark-muted);
+}
+
+.po-strength-hint {
+  color: var(--po-faint);
+}
+
+[data-theme-version='dark'] .po-strength-hint {
+  color: var(--po-faint-2);
+}
+
+/* --------------------------------------------------------------------------
+   19. Responsif: login & pengaturan
+
+   Di bawah 992px panel identitas login dilepas: formulir butuh seluruh
+   lebar layar, dan panel setinggi layar berisi teks pemasaran hanya
+   memperpanjang jalan menuju kolom password.
+   -------------------------------------------------------------------------- */
+@media (max-width: 991.98px) {
+  .po-auth {
+    display: block;
+  }
+
+  .po-auth-aside {
+    width: auto;
+    max-width: none;
+    padding: 1.5rem 1.25rem;
+  }
+
+  .po-auth-pitch h1 {
+    font-size: 1.35rem;
+  }
+
+  .po-auth-points,
+  .po-auth-foot {
+    display: none;
+  }
+
+  .po-auth-main {
+    align-items: flex-start;
+    padding: 1.75rem 1.25rem 2.5rem;
+  }
+
+  .po-auth-theme {
+    top: 1rem;
+    right: 1rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .po-auth-main {
+    padding: 1.5rem 1rem 2rem;
+  }
+
+  .po-auth-form {
+    max-width: none;
+  }
+
+  .po-auth-head h2 {
+    font-size: 1.3rem;
+  }
+
+  /* Tabel pengguna: aksi butuh ruang, tanggal disembunyikan lewat
+     `d-none d-lg-table-cell` sehingga tidak perlu aturan tambahan. */
+  .po-settings-table thead th,
+  .po-settings-table tbody td {
+    padding: 0.45rem 0.55rem;
+  }
+
+  .po-settings-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

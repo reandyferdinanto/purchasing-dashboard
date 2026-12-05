@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
 
@@ -10,14 +10,29 @@ import { useTheme } from '../../contexts/ThemeContext.jsx';
  * disediakan metisMenu.min.css:
  *   .metismenu .mm-collapse:not(.mm-show) { display: none }
  *
- * Struktur menu mengikuti struktur informasi aplikasi:
+ * Struktur menu mengikuti struktur informasi aplikasi (TEPAT tiga menu):
  *
  *   Dashboard          — tanpa submenu, langsung ke /dashboard
  *   Purchasing         — 1 submenu: Sheet PO 2026
  *   Smart Multi-OCR    — 1 submenu: Konversi Dokumen
  *
+ * Pengaturan akun TIDAK menjadi menu keempat: ia dibuka dari menu pengguna
+ * di header (klik nama/avatar di kanan atas). Sidebar sengaja dijaga tetap
+ * tiga supaya struktur navigasi tidak melebar.
+ *
  * Item tanpa anak dirender sebagai tautan biasa (tanpa chevron `has-arrow`),
  * jadi Dashboard satu klik dan tidak menyimpan state buka/tutup.
+ *
+ * SEMUA grup mulai TERTUTUP — termasuk grup yang memuat route aktif. Ini
+ * perilaku yang diminta: sidebar yang membuka sendiri submenu dianggap
+ * berisik karena tinggi menu berubah-ubah setiap kali berpindah halaman.
+ * Judul grup tetap menandai dirinya aktif (`mm-active`) supaya posisi
+ * pengguna masih terbaca, dan submenu dibuka hanya lewat klik.
+ *
+ * `mm-collapse` adalah class DASAR yang membuat submenu tersembunyi
+ * (`.metismenu .mm-collapse:not(.mm-show) { display: none }`); `mm-show`
+ * menampilkannya. Tanpa `mm-collapse` seluruh submenu selalu terlihat —
+ * itu bukan perilaku plugin, itu aturan CSS metisMenu.min.css.
  */
 
 const GROUPS = [
@@ -55,19 +70,22 @@ export default function AppSidebar({ totalRows }) {
   const { pathname } = useLocation();
   const { closeMobileNav } = useTheme();
 
+  // Semua grup tertutup saat pertama dimuat. State diinisialisasi dari daftar
+  // grup (bukan dari pathname) supaya perilakunya tidak bergantung pada
+  // halaman apa yang sedang dibuka.
   const [open, setOpen] = useState(() => {
     const initial = {};
-    for (const group of GROUPS) {
-      initial[group.id] = hasActiveChild(group, pathname);
-    }
+    for (const group of GROUPS) initial[group.id] = false;
     return initial;
   });
 
-  // Buka grup yang memuat route aktif
-  useEffect(() => {
-    const activeGroup = GROUPS.find((group) => hasActiveChild(group, pathname));
-    if (activeGroup) setOpen((prev) => ({ ...prev, [activeGroup.id]: true }));
-  }, [pathname]);
+  // Tutup SEMUA submenu setiap kali route berubah? Tidak.
+  //
+  // Sebelumnya ada efek yang MEMBUKA grup berisi route aktif di setiap
+  // navigasi. Itu dibuang sesuai permintaan: submenu hanya dibuka lewat
+  // klik. Efek yang menutup semua grup di setiap navigasi juga sengaja
+  // tidak dipasang — mengklik submenu akan langsung melipat grup yang baru
+  // saja dibuka, dan pengguna kehilangan penanda posisinya.
 
   return (
     <div className="deznav">
@@ -121,13 +139,20 @@ export default function AppSidebar({ totalRows }) {
                   <span className="nav-text">{group.label}</span>
                 </a>
 
-                <ul className={isOpen ? 'mm-show' : ''} aria-expanded={isOpen}>
+                <ul className={`mm-collapse ${isOpen ? 'mm-show' : ''}`.trim()} aria-expanded={isOpen}>
                   {group.children.map((child) => (
                     <li key={child.path}>
                       <NavLink
                         to={child.path}
                         className={({ isActive }) => (isActive ? 'mm-active' : '')}
-                        onClick={closeMobileNav}
+                        onClick={() => {
+                          closeMobileNav();
+                          // Tujuan klik sudah tercapai — biarkan submenu
+                          // melipat lagi. Tanpa ini, di mode `mini` submenu
+                          // tetap terbuka dan menutupi judul kartu di
+                          // bawahnya karena ia `position: absolute`.
+                          setOpen((prev) => ({ ...prev, [group.id]: false }));
+                        }}
                       >
                         {child.label}
                         {child.badgeKey === 'rows' && totalRows > 0 ? (
